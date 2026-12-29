@@ -45,41 +45,6 @@ async function isVisibleToUser(element) {
   return rect.width > 1 || rect.height > 1
 }
 
-function makeRowObject (rowElement, headers) {
-  return {
-    get: async function (property) {
-      const columnIndex = headers.indexOf(property.trim().toLowerCase())
-      const cells = await rowElement.findElements(By.css('td'))
-      const cell = cells[columnIndex]
-      const inputs = await cell.findElements(By.css('input'))
-      if (inputs.length > 0) return inputs[0].getAttribute('value')
-      return cell.getText()
-    },
-    set: async function (property, value) {
-      const columnIndex = headers.indexOf(property.trim().toLowerCase())
-      const cells = await rowElement.findElements(By.css('td'))
-      const inputs = await cells[columnIndex].findElements(By.css('input'))
-      await inputs[0].clear()
-      await inputs[0].sendKeys(value)
-    },
-    doAction: async function (text) {
-      const buttons = await rowElement.findElements(By.css('button'))
-      for (const button of buttons) {
-        if ((await button.getText()).trim().toLowerCase() === text.trim().toLowerCase()) {
-          return button.click()
-        }
-      }
-      const links = await rowElement.findElements(By.css('a'))
-      for (const link of links) {
-        if ((await link.getText()).trim().toLowerCase() === text.trim().toLowerCase()) {
-          return link.click()
-        }
-      }
-      throw new Error(`Action "${text}" not found in row`)
-    }
-  }
-}
-
 async function getTableHeaders (table) {
   const headers = await table.findElements(By.css('thead th'))
   const texts = []
@@ -124,28 +89,50 @@ module.exports = async function (testUserOptions) {
     await driver.get(url)
   }
 
-  async function doAction (description) {
+  function doAction (description) {
+    return doActionWithin({ description, notFound: `"${description}" not found` })
+  }
+
+  async function doActionWithin ({ description, within, notFound }) {
     await waitFor(noRunningProgress.bind(this))
-    const option = await stableElement({
-      find: () => findActionFor(description),
-      name: description,
-      interaction: 'click'
-    })
+    const find = () => findActionFor(description, within)
+    const option = await stableElement({ find, name: description, interaction: 'click' })
 
-    if (!option) throw await notFoundError({ kind: 'action', name: description, message: `"${description}" not found` })
+    if (!option) throw await notFoundError({ kind: 'action', name: description, within, message: notFound })
 
-    await clickUntilItTakes(option, description)
+    await clickUntilItTakes(option, description, find)
+  }
+
+  function makeRowObject (rowElement, headers) {
+    return {
+      get: async function (property) {
+        const columnIndex = headers.indexOf(property.trim().toLowerCase())
+        const cells = await rowElement.findElements(By.css('td'))
+        const cell = cells[columnIndex]
+        const inputs = await cell.findElements(By.css('input'))
+        if (inputs.length > 0) return inputs[0].getAttribute('value')
+        return cell.getText()
+      },
+      set: async function (property, value) {
+        const columnIndex = headers.indexOf(property.trim().toLowerCase())
+        const cells = await rowElement.findElements(By.css('td'))
+        const inputs = await cells[columnIndex].findElements(By.css('input'))
+        await inputs[0].clear()
+        await inputs[0].sendKeys(value)
+      },
+      doAction: description => doActionWithin({ description, within: rowElement, notFound: `Action "${description}" not found in row` })
+    }
   }
 
   // A click only happens if the button pressed is the one released. When the
   // page replaces it on press, a person sees nothing happen and clicks again.
-  async function clickUntilItTakes (option, description) {
+  async function clickUntilItTakes (option, description, find) {
     const deadline = Date.now() + STABILITY_TIMEOUT_MS
     let element = option
     await press(element)
     while (await isDetached(element) && Date.now() < deadline) {
       await release()
-      element = await stableElement({ find: () => findActionFor(description), name: description, interaction: 'click' })
+      element = await stableElement({ find, name: description, interaction: 'click' })
       if (!element) throw new Error(`"${description}" disappeared when the user pressed it`)
       recreatedElements.note({ name: description, interaction: 'click' })
       await press(element)
@@ -161,18 +148,18 @@ module.exports = async function (testUserOptions) {
     return driver.actions().release().perform()
   }
 
-  async function findActionFor (description) {
-    return usableElement({ kind: 'action', name: description })
+  async function findActionFor (description, within) {
+    return usableElement({ kind: 'action', name: description, within })
   }
 
-  async function usableElement ({ kind, name }) {
-    const match = await waitFor(() => namedElements.usable({ kind, name }))
+  async function usableElement ({ kind, name, within }) {
+    const match = await waitFor(() => namedElements.usable({ kind, name, within }))
     if (match?.leftOut) partiallyPerceivedNames.note({ name, leftOut: match.leftOut, heard: match.heard })
     return match?.element
   }
 
-  async function notFoundError ({ kind, name, message }) {
-    const hiddenFrom = await namedElements.hiddenFrom({ kind, name })
+  async function notFoundError ({ kind, name, within, message }) {
+    const hiddenFrom = await namedElements.hiddenFrom({ kind, name, within })
     if (hiddenFrom) return new Error(`${message}: "${name}" is on the page but hidden from ${hiddenFrom}`)
     return new Error(message)
   }

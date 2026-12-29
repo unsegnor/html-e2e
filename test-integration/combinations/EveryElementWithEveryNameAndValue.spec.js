@@ -22,10 +22,10 @@ describe('every element with names and values of every kind', function () {
     for (const name of names) {
       for (const interaction of interactionsOn(element)) {
         it(`${interaction.name}: the user finds and uses a ${element.description} whose name ${name.description}`, async function () {
-          await server.setBody(element.render({ name: asHtmlText(name.shown) }))
+          await server.setBody(element.place.around(element.render({ name: asHtmlText(name.shown) })))
           await user.open(server.url)
 
-          await interaction[FINDS_AND_USES_IT](user, { name: name.said })
+          await interaction[FINDS_AND_USES_IT](user, { name: name.said, actor: await element.place.whoActs(user) })
         })
       }
     }
@@ -51,7 +51,7 @@ describe('every element with names and values of every kind', function () {
 })
 
 function interactionsOn (element) {
-  return interactions.filter(interaction => interaction.on === element.kind)
+  return interactions.filter(interaction => interaction.on === element.kind && element.place.offers(interaction.name))
 }
 
 function interactionNamed (name) {

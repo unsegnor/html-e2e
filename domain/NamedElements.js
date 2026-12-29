@@ -4,6 +4,7 @@ const PEOPLE_WITHOUT_SCREEN_READER = 'people who do not use a screen reader'
 
 const CANDIDATES_SCRIPT = String.raw`
   const kind = arguments[0]
+  const where = arguments[1] || document
 
   function perceivable (element) {
     if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
@@ -68,9 +69,9 @@ const CANDIDATES_SCRIPT = String.raw`
   }
 
   if (kind === 'action') {
-    return [...document.querySelectorAll('button, a, input[type=button], input[type=submit]')].map(describeAction)
+    return [...where.querySelectorAll('button, a, input[type=button], input[type=submit]')].map(describeAction)
   }
-  return [...document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=tel], input[type=url]')].map(describeField)
+  return [...where.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=tel], input[type=url]')].map(describeField)
 `
 
 const LABELS_WITHOUT_FIELD_SCRIPT = `
@@ -93,15 +94,15 @@ function hiddenTextIsHeard (heard, name) {
 }
 
 module.exports = function NamedElements (driver) {
-  async function usable ({ kind, name }) {
-    for (const candidate of await candidatesNamed({ kind, name })) {
+  async function usable ({ kind, name, within }) {
+    for (const candidate of await candidatesNamed({ kind, name, within })) {
       const perception = await perceptionOf(candidate, name)
       if (perception.usable) return { element: candidate.element, ...perception }
     }
   }
 
-  async function hiddenFrom ({ kind, name }) {
-    for (const candidate of await candidatesNamed({ kind, name })) {
+  async function hiddenFrom ({ kind, name, within }) {
+    for (const candidate of await candidatesNamed({ kind, name, within })) {
       const perception = await perceptionOf(candidate, name)
       if (perception.hiddenFrom) return perception.hiddenFrom
     }
@@ -112,8 +113,8 @@ module.exports = function NamedElements (driver) {
     return labels.find(label => normalize(label) === normalize(name))
   }
 
-  async function candidatesNamed ({ kind, name }) {
-    const candidates = await driver.executeScript(CANDIDATES_SCRIPT, kind)
+  async function candidatesNamed ({ kind, name, within }) {
+    const candidates = await driver.executeScript(CANDIDATES_SCRIPT, kind, within)
     return candidates
       .filter(candidate => !candidate.disabled)
       .filter(candidate => candidate.allText.some(text => normalize(text).includes(normalize(name))))

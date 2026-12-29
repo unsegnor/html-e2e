@@ -92,4 +92,31 @@ function setProperty (id, property, value) {
   return `document.getElementById('${id}').${property} = '${value}'`
 }
 
-module.exports = { elements: [...actions, ...fields], FIELD_VALUE }
+const TABLE = 'people'
+
+const onThePage = {
+  description: '',
+  around: page => page,
+  whoActs: user => user,
+  offers: () => true
+}
+
+const inATableRow = {
+  description: ' in a table row',
+  around: page => `<table><caption>${TABLE}</caption><thead><tr><th>name</th><th>actions</th></tr></thead>` +
+    `<tbody><tr><td>Ana</td><td>${page}</td></tr></tbody></table>`,
+  whoActs: async user => (await user.getAll(TABLE))[0],
+  offers: interaction => ['doAction', 'get', 'set'].includes(interaction)
+}
+
+function placed (place) {
+  return element => ({ ...element, description: element.description + place.description, place })
+}
+
+module.exports = {
+  elements: [
+    ...[...actions, ...fields].map(placed(onThePage)),
+    ...actions.map(placed(inATableRow))
+  ],
+  FIELD_VALUE
+}

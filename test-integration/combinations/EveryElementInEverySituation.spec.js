@@ -21,11 +21,11 @@ describe('every element in every situation', function () {
 
   for (const { element, situation, interaction, expected } of applicableCombinations()) {
     it(`${interaction.name}: the user ${expected} a ${element.description} when ${situation.description}`, async function () {
-      await server.setBody(situation.page(element))
+      await server.setBody(element.place.around(situation.page(element)))
       await user.open(server.url)
       if (situation.before) await situation.before(user)
 
-      await interactionResult(interaction, expected)(user)
+      await interactionResult(interaction, expected)(user, { actor: await element.place.whoActs(user) })
 
       if (expected === FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING) await expectReportOnClose(situation.reportMentions)
     })
@@ -62,7 +62,7 @@ function allCombinations () {
   return elements.flatMap(element =>
     situations.flatMap(situation =>
       interactions
-        .filter(interaction => interaction.on === element.kind)
+        .filter(interaction => interaction.on === element.kind && element.place.offers(interaction.name))
         .map(interaction => ({ element, situation, interaction }))))
 }
 

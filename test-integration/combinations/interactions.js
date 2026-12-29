@@ -11,13 +11,13 @@ const interactions = [
   {
     name: 'doAction',
     on: 'action',
-    [FINDS_AND_USES_IT]: async (user, { name = NAME } = {}) => {
-      await user.doAction(name)
+    [FINDS_AND_USES_IT]: async (user, { name = NAME, actor = user } = {}) => {
+      await actor.doAction(name)
       expect(await user.get('result'), `Doing "${name}" should take effect once the page has finished loading`).to.equal('clicked')
     },
-    [DOES_NOT_FIND_IT]: user => expectToThrow(`"${NAME}" not found`, () => user.doAction(NAME)),
-    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => expectToThrow(HIDDEN, () => user.doAction(NAME)),
-    [SEES_IT_DISAPPEAR_WHEN_PRESSING_IT]: user => expectToThrow(`"${NAME}" disappeared when the user pressed it`, () => user.doAction(NAME))
+    [DOES_NOT_FIND_IT]: (user, { actor = user } = {}) => expectToThrow(`"${NAME}" not found`, () => actor.doAction(NAME)),
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.doAction(NAME)),
+    [SEES_IT_DISAPPEAR_WHEN_PRESSING_IT]: (user, { actor = user } = {}) => expectToThrow(`"${NAME}" disappeared when the user pressed it`, () => actor.doAction(NAME))
   },
   {
     name: 'mustBeAbleTo',
