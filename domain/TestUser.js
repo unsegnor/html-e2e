@@ -93,7 +93,7 @@ module.exports = async function (testUserOptions) {
     return doActionWithin({ description, notFound: `"${description}" not found` })
   }
 
-  async function doActionWithin ({ description, within, notFound }) {
+  async function doActionWithin ({ description, within = thePage, notFound }) {
     await waitFor(noRunningProgress.bind(this))
     const find = () => findActionFor(description, within)
     const option = await stableElement({ find, name: description, interaction: 'click' })
@@ -103,25 +103,26 @@ module.exports = async function (testUserOptions) {
     await clickUntilItTakes(option, description, find)
   }
 
-  function makeRowObject (rowElement, headers) {
+  // A row is found again on every use: a person still sees the same row
+  // when the page redraws the table.
+  function makeRowObject (row, headers) {
     return {
-      get: async function (property) {
-        const columnIndex = headers.indexOf(property.trim().toLowerCase())
-        const cells = await rowElement.findElements(By.css('td'))
-        const cell = cells[columnIndex]
-        const inputs = await cell.findElements(By.css('input'))
-        if (inputs.length > 0) return inputs[0].getAttribute('value')
-        return cell.getText()
-      },
-      set: async function (property, value) {
-        const columnIndex = headers.indexOf(property.trim().toLowerCase())
-        const cells = await rowElement.findElements(By.css('td'))
-        const inputs = await cells[columnIndex].findElements(By.css('input'))
-        await inputs[0].clear()
-        await inputs[0].sendKeys(value)
-      },
-      doAction: description => doActionWithin({ description, within: rowElement, notFound: `Action "${description}" not found in row` })
+      get: async property => await textOfCellWithoutField(row, headers, property) ?? getWithin({ property, within: row }),
+      set: (property, value) => setWithin({ property, value, within: row }),
+      doAction: description => doActionWithin({ description, within: row, notFound: `Action "${description}" not found in row` })
     }
+  }
+
+  async function textOfCellWithoutField (row, headers, property) {
+    const column = headers.indexOf(property.trim().toLowerCase())
+    if (column === -1) return undefined
+    const cell = (await (await row()).findElements(By.css('td')))[column]
+    if (!cell || (await cell.findElements(By.css('input, textarea'))).length > 0) return undefined
+    return cell.getText()
+  }
+
+  function thePage () {
+    return undefined
   }
 
   // A click only happens if the button pressed is the one released. When the
@@ -152,14 +153,14 @@ module.exports = async function (testUserOptions) {
     return usableElement({ kind: 'action', name: description, within })
   }
 
-  async function usableElement ({ kind, name, within }) {
-    const match = await waitFor(() => namedElements.usable({ kind, name, within }))
+  async function usableElement ({ kind, name, within = thePage }) {
+    const match = await waitFor(async () => namedElements.usable({ kind, name, within: await within() }))
     if (match?.leftOut) partiallyPerceivedNames.note({ name, leftOut: match.leftOut, heard: match.heard })
     return match?.element
   }
 
-  async function notFoundError ({ kind, name, within, message }) {
-    const hiddenFrom = await namedElements.hiddenFrom({ kind, name, within })
+  async function notFoundError ({ kind, name, within = thePage, message }) {
+    const hiddenFrom = await namedElements.hiddenFrom({ kind, name, within: await within() })
     if (hiddenFrom) return new Error(`${message}: "${name}" is on the page but hidden from ${hiddenFrom}`)
     return new Error(message)
   }
@@ -181,40 +182,48 @@ module.exports = async function (testUserOptions) {
     return (progressTags.length == 0)
   }
 
-  async function set (property, value) {
+  function set (property, value) {
+    return setWithin({ property, value })
+  }
+
+  async function setWithin ({ property, value, within }) {
     await waitFor(noRunningProgress.bind(this))
-    await writeUntilItStays(property, value)
+    await writeUntilItStays(property, value, within)
   }
 
   // A person whose text vanishes because the field was replaced types it again
   // in the new field; the replacement itself is still a defect to report.
-  async function writeUntilItStays (property, value) {
+  async function writeUntilItStays (property, value, within) {
     const deadline = Date.now() + STABILITY_TIMEOUT_MS
-    let input = await stablePropertyInput(property, 'write')
+    let input = await stablePropertyInput(property, 'write', within)
     if (await cannotBeWritten(input)) throw new Error(`User is not able to write in "${property}"`)
     await typeInto(input, value)
     while (await isDetached(input) && Date.now() < deadline) {
       recreatedElements.note({ name: property, interaction: 'write' })
-      input = await stablePropertyInput(property, 'write')
+      input = await stablePropertyInput(property, 'write', within)
       await typeInto(input, value)
     }
   }
 
-  async function get (property) {
+  function get (property) {
+    return getWithin({ property })
+  }
+
+  async function getWithin ({ property, within }) {
     await waitFor(noRunningProgress.bind(this))
-    const relatedInput = await stablePropertyInput(property, 'read')
+    const relatedInput = await stablePropertyInput(property, 'read', within)
     return relatedInput.getAttribute('value')
   }
 
-  function stablePropertyInput (property, interaction) {
-    return stableElement({ find: () => getPropertyInput(property), name: property, interaction })
+  function stablePropertyInput (property, interaction, within) {
+    return stableElement({ find: () => getPropertyInput(property, within), name: property, interaction })
   }
 
-  async function getPropertyInput (property) {
+  async function getPropertyInput (property, within) {
     const labelWithoutField = await namedElements.labelWithoutField(property)
     if (labelWithoutField) throw new Error(`Missing input field for label "${labelWithoutField}"`)
-    const input = await usableElement({ kind: 'field', name: property })
-    if (!input) throw await notFoundError({ kind: 'field', name: property, message: `Property "${property}" not found` })
+    const input = await usableElement({ kind: 'field', name: property, within })
+    if (!input) throw await notFoundError({ kind: 'field', name: property, within, message: `Property "${property}" not found` })
     return input
   }
 
@@ -239,11 +248,11 @@ module.exports = async function (testUserOptions) {
 
   async function getAll (label) {
     if (label) {
-      const matchingTable = await findTableByCaption(label)
+      const matchingTable = await stableElement({ find: () => findTableByCaption(label), name: label, interaction: 'read' })
       if (matchingTable) {
         const headers = await getTableHeaders(matchingTable)
         const rows = await matchingTable.findElements(By.css('tbody tr'))
-        return rows.map(row => makeRowObject(row, headers))
+        return rows.map((_, index) => makeRowObject(() => rowOf(label, index), headers))
       }
     }
 
@@ -259,6 +268,11 @@ module.exports = async function (testUserOptions) {
     if (matchingList) return getListItems(matchingList)
 
     throw new Error(`"${label}" not found`)
+  }
+
+  async function rowOf (tableLabel, index) {
+    const table = await findTableByCaption(tableLabel)
+    return (await table.findElements(By.css('tbody tr')))[index]
   }
 
   async function findTableByCaption (label) {

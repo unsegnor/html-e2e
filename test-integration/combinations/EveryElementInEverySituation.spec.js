@@ -27,7 +27,7 @@ describe('every element in every situation', function () {
 
       await interactionResult(interaction, expected)(user, { actor: await element.place.whoActs(user) })
 
-      if (expected === FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING) await expectReportOnClose(situation.reportMentions)
+      if (expected === FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING) await expectReportOnClose(situation.reportMentions, namesTheUserLooksFor(element))
     })
   }
 
@@ -36,10 +36,10 @@ describe('every element in every situation', function () {
     expect(unused.map(rule => String(rule.situation)), 'These rules no longer leave anything out; remove them or fix the situation name').to.deep.equal([])
   })
 
-  async function expectReportOnClose (problem) {
+  async function expectReportOnClose (problem, names) {
     const report = await closeAndGetReport()
     expect(report, `Closing should report "${NAME}" because of ${problem}, but nothing was reported`).to.be.a('string')
-    expect(report, `The report should name "${NAME}"`).to.include(`"${NAME}"`)
+    expect(names.some(name => report.includes(`"${name}"`)), `The report should name ${names.map(name => `"${name}"`).join(' or ')}:\n${report}`).to.equal(true)
     expect(report, `The report should mention ${problem}`).to.include(problem)
   }
 
@@ -51,6 +51,12 @@ describe('every element in every situation', function () {
     }
   }
 })
+
+// The user looks for the table before the element in it, so a redrawn table
+// may be reported by its own name.
+function namesTheUserLooksFor (element) {
+  return [NAME, ...element.place.containers]
+}
 
 function applicableCombinations () {
   return allCombinations()

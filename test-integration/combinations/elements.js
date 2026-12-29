@@ -1,4 +1,5 @@
 const FIELD_VALUE = '18'
+const TABLE = 'people'
 const MARK_CLICKED = "document.getElementById('result').value = document.querySelector('progress') ? 'clicked while loading' : 'clicked'"
 const MARK_OTHER_CLICKED = "document.getElementById('result').value = 'clicked another element'"
 
@@ -31,7 +32,8 @@ const fields = [
   fieldNamedByLabel({ type: 'textarea' }),
   fieldNamedByPlaceholder({ type: 'textarea' }),
   fieldNamedByLabel({ type: 'password' }),
-  fieldNamedByPlaceholder({ type: 'password' })
+  fieldNamedByPlaceholder({ type: 'password' }),
+  fieldNamedByColumnHeader()
 ]
 
 function action ({ description, nameIsIn, html }) {
@@ -74,6 +76,23 @@ function fieldNamedByPlaceholder ({ type }) {
   }
 }
 
+function fieldNamedByColumnHeader () {
+  return {
+    description: 'text field under a column header',
+    kind: 'field',
+    namedBy: 'column header',
+    isInATable: true,
+    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+      const { nameHolder, control } = ids(asAnotherElement)
+      return `<table><caption>${asAnotherElement ? 'others' : TABLE}</caption>` +
+        `<thead><tr><th>name</th><th id="${nameHolder}" ${nameAttributes}>${name}</th></tr></thead>` +
+        `<tbody><tr><td>Ana</td><td>${field({ type: 'text', value, attributes: `id="${control}" ${controlAttributes}` })}</td></tr></tbody></table>`
+    },
+    rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
+    fill: value => setProperty(ids().control, 'value', value)
+  }
+}
+
 function field ({ type, value, attributes }) {
   if (type === 'textarea') return `<textarea ${attributes}>${value}</textarea>`
   return `<input type="${type}" ${attributes} value="${value}">`
@@ -92,31 +111,35 @@ function setProperty (id, property, value) {
   return `document.getElementById('${id}').${property} = '${value}'`
 }
 
-const TABLE = 'people'
-
 const onThePage = {
   description: '',
   around: page => page,
   whoActs: user => user,
-  offers: () => true
+  offers: () => true,
+  containers: []
 }
 
 const inATableRow = {
   description: ' in a table row',
-  around: page => `<table><caption>${TABLE}</caption><thead><tr><th>name</th><th>actions</th></tr></thead>` +
+  around: (page, element) => element.isInATable ? page : `<table><caption>${TABLE}</caption><thead><tr><th>name</th><th>actions</th></tr></thead>` +
     `<tbody><tr><td>Ana</td><td>${page}</td></tr></tbody></table>`,
   whoActs: async user => (await user.getAll(TABLE))[0],
-  offers: interaction => ['doAction', 'get', 'set'].includes(interaction)
+  offers: interaction => ['doAction', 'get', 'set'].includes(interaction),
+  containers: [TABLE]
 }
 
 function placed (place) {
-  return element => ({ ...element, description: element.description + place.description, place })
+  return element => ({
+    ...element,
+    description: element.description + place.description,
+    place: { ...place, around: page => place.around(page, element) }
+  })
 }
 
 module.exports = {
   elements: [
     ...[...actions, ...fields].map(placed(onThePage)),
-    ...actions.map(placed(inATableRow))
+    ...[...actions, ...fields.filter(field => field.isInATable)].map(placed(inATableRow))
   ],
   FIELD_VALUE
 }

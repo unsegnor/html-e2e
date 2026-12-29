@@ -50,8 +50,22 @@ const CANDIDATES_SCRIPT = String.raw`
     }
   }
 
+  function columnHeaders (element) {
+    const cell = element.closest('td')
+    const header = cell && cell.closest('table').querySelectorAll('thead th')[cell.cellIndex]
+    return header ? [header] : []
+  }
+
+  // Screen readers announce the column header when entering a cell, unless
+  // the header is removed from them.
+  function announcedHeader (headers) {
+    const announced = headers.filter(header => !header.closest('[aria-hidden="true"]') && header.checkVisibility({ visibilityProperty: true }))
+    return announced.map(header => header.textContent).join(' ')
+  }
+
   function describeField (element) {
     const labels = [...element.labels]
+    const headers = columnHeaders(element)
     return {
       element,
       perceivable: perceivable(element),
@@ -59,12 +73,14 @@ const CANDIDATES_SCRIPT = String.raw`
       visibleNames: [
         ...labels.filter(perceivable).map(visibleText),
         ...attributes(element, 'placeholder'),
-        ...referenced(element).filter(perceivable).map(visibleText)
+        ...referenced(element).filter(perceivable).map(visibleText),
+        ...headers.filter(perceivable).map(visibleText)
       ],
       tooltips: [],
       onlyHeardNames: attributes(element, 'aria-label'),
       hiddenTexts: [],
-      allText: [...labels.map(label => label.textContent), ...attributes(element, 'placeholder', 'aria-label'), ...referenced(element).map(target => target.textContent)]
+      heardWithoutName: announcedHeader(headers),
+      allText: [...labels.map(label => label.textContent), ...attributes(element, 'placeholder', 'aria-label'), ...referenced(element).map(target => target.textContent), ...headers.map(header => header.textContent)]
     }
   }
 
@@ -127,7 +143,7 @@ module.exports = function NamedElements (driver) {
 // reader both get it; a title counts too, as both can reach it.
 async function perceptionOf (candidate, name) {
   const matches = text => normalize(text) === normalize(name)
-  const heard = await candidate.element.getAccessibleName()
+  const heard = await candidate.element.getAccessibleName() || candidate.heardWithoutName || ''
   const seen = candidate.perceivable && candidate.visibleNames.some(matches)
 
   if (candidate.perceivable && candidate.tooltips.some(matches)) return { usable: true }

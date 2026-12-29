@@ -29,22 +29,22 @@ const interactions = [
   {
     name: 'get',
     on: 'field',
-    [FINDS_AND_USES_IT]: async (user, { name = NAME, value = FIELD_VALUE } = {}) => {
-      expect(await user.get(name), `Reading "${name}" should give what the field shows once the page has finished loading`).to.equal(value)
+    [FINDS_AND_USES_IT]: async (user, { name = NAME, value = FIELD_VALUE, actor = user } = {}) => {
+      expect(await actor.get(name), `Reading "${name}" should give what the field shows once the page has finished loading`).to.equal(value)
     },
-    [DOES_NOT_FIND_IT]: user => expectToThrow(`Property "${NAME}" not found`, () => user.get(NAME)),
-    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => expectToThrow(HIDDEN, () => user.get(NAME))
+    [DOES_NOT_FIND_IT]: (user, { actor = user } = {}) => expectToThrow(`Property "${NAME}" not found`, () => actor.get(NAME)),
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.get(NAME))
   },
   {
     name: 'set',
     on: 'field',
-    [FINDS_AND_USES_IT]: async (user, { name = NAME, value = NEW_VALUE } = {}) => {
-      await user.set(name, value)
-      expect(await user.get(name), `What the user writes in "${name}" should stay in the field`).to.equal(value)
+    [FINDS_AND_USES_IT]: async (user, { name = NAME, value = NEW_VALUE, actor = user } = {}) => {
+      await actor.set(name, value)
+      expect(await actor.get(name), `What the user writes in "${name}" should stay in the field`).to.equal(value)
     },
-    [DOES_NOT_FIND_IT]: user => expectToThrow(`Property "${NAME}" not found`, () => user.set(NAME, NEW_VALUE)),
-    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => expectToThrow(HIDDEN, () => user.set(NAME, NEW_VALUE)),
-    [FINDS_IT_BUT_CANNOT_WRITE_IN_IT]: user => expectToThrow(`User is not able to write in "${NAME}"`, () => user.set(NAME, NEW_VALUE))
+    [DOES_NOT_FIND_IT]: (user, { actor = user } = {}) => expectToThrow(`Property "${NAME}" not found`, () => actor.set(NAME, NEW_VALUE)),
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.set(NAME, NEW_VALUE)),
+    [FINDS_IT_BUT_CANNOT_WRITE_IN_IT]: (user, { actor = user } = {}) => expectToThrow(`User is not able to write in "${NAME}"`, () => actor.set(NAME, NEW_VALUE))
   }
 ]
 

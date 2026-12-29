@@ -4,6 +4,7 @@ const fields = element => element.kind === 'field'
 const inputButtons = element => element.description.startsWith('input ')
 const allBut = include => element => !include(element)
 const namedBy = way => element => element.namedBy === way
+const inATableRow = element => element.description.endsWith('in a table row')
 
 module.exports = [
   {
@@ -40,6 +41,11 @@ module.exports = [
     situation: 'the page removes it as soon as the user presses it',
     elements: fields,
     reason: 'Fields are written in, not pressed'
+  },
+  {
+    situation: 'the page does not have it',
+    elements: element => inATableRow(element) && element.isInATable,
+    reason: 'Without the table there is no row to read from'
   },
   {
     situation: 'two elements have the same name',
