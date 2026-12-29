@@ -97,7 +97,7 @@ const LABELS_WITHOUT_FIELD_SCRIPT = `
 `
 
 function normalize (text) {
-  return (text ?? '')
+  return text
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()
@@ -115,6 +115,14 @@ module.exports = function NamedElements (driver) {
       const perception = await perceptionOf(candidate, name)
       if (perception.usable) return { element: candidate.element, ...perception }
     }
+  }
+
+  async function allUsable ({ kind, name, within }) {
+    const elements = []
+    for (const candidate of await candidatesNamed({ kind, name, within })) {
+      if ((await perceptionOf(candidate, name)).usable) elements.push(candidate.element)
+    }
+    return elements
   }
 
   async function hiddenFrom ({ kind, name, within }) {
@@ -136,7 +144,7 @@ module.exports = function NamedElements (driver) {
       .filter(candidate => candidate.allText.some(text => normalize(text).includes(normalize(name))))
   }
 
-  return Object.freeze({ usable, hiddenFrom, labelWithoutField })
+  return Object.freeze({ usable, allUsable, hiddenFrom, labelWithoutField })
 }
 
 // A name counts when people looking at the page and people using a screen

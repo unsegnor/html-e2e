@@ -1,4 +1,3 @@
-const everyElement = () => true
 const actions = element => element.kind === 'action'
 const fields = element => element.kind === 'field'
 const inputButtons = element => element.description.startsWith('input ')
@@ -48,8 +47,13 @@ module.exports = [
     reason: 'Without the table there is no row to read from'
   },
   {
-    situation: 'two elements have the same name',
-    elements: everyElement,
-    reason: 'Not decided yet: should the user use the first one, or report that the name is ambiguous?'
+    situation: /^two elements have the same name/,
+    interactions: ['doAction', 'mustBeAbleTo', 'set'],
+    reason: 'Not decided yet: pressing or writing in only one of them changes what happens'
+  },
+  {
+    situation: /^two elements have the same name/,
+    elements: inATableRow,
+    reason: 'A row has one cell per column, so its own names do not repeat'
   }
 ]

@@ -3,10 +3,24 @@ const { startChrome, isStaleElementError, isDetached } = require('../libraries/b
 const RecreatedElements = require('./RecreatedElements')
 const NamedElements = require('./NamedElements')
 const PartiallyPerceivedNames = require('./PartiallyPerceivedNames')
+const SharedNames = require('./SharedNames')
 
 const STABILITY_PERIOD_MS = 200
 const STABILITY_POLL_MS = 25
 const STABILITY_TIMEOUT_MS = 10000
+
+const MISSING = {
+  page: "Missing which page the user wants to open, e.g. open('http://localhost:3000')",
+  action: "Missing what the user wants to do, e.g. doAction('save')",
+  ability: "Missing what the user should be able to do, e.g. mustBeAbleTo('save')",
+  reading: "Missing what the user wants to read, e.g. get('email')",
+  writingPlace: "Missing where the user wants to write, e.g. set('email', 'ana@example.com')",
+  writingText: property => `Missing what the user wants to write in "${property}", e.g. set('${property}', 'some text')`
+}
+
+function mustBeSaid (argument, missing) {
+  if (argument === undefined || argument === null || String(argument).trim() === '') throw new Error(missing)
+}
 
 function sleep (ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
@@ -68,6 +82,7 @@ module.exports = async function (testUserOptions) {
   let closed = false
   const recreatedElements = RecreatedElements()
   const partiallyPerceivedNames = PartiallyPerceivedNames()
+  const sharedNames = SharedNames()
 
   const chrome = await startChrome({ showBrowser })
   const driver = chrome.driver
@@ -86,6 +101,7 @@ module.exports = async function (testUserOptions) {
   })
 
   async function open (url) {
+    mustBeSaid(url, MISSING.page)
     await driver.get(url)
   }
 
@@ -94,6 +110,7 @@ module.exports = async function (testUserOptions) {
   }
 
   async function doActionWithin ({ description, within = thePage, notFound }) {
+    mustBeSaid(description, MISSING.action)
     await waitFor(noRunningProgress.bind(this))
     const find = () => findActionFor(description, within)
     const option = await stableElement({ find, name: description, interaction: 'click' })
@@ -107,7 +124,10 @@ module.exports = async function (testUserOptions) {
   // when the page redraws the table.
   function makeRowObject (row, headers) {
     return {
-      get: async property => await textOfCellWithoutField(row, headers, property) ?? getWithin({ property, within: row }),
+      get: async property => {
+        mustBeSaid(property, MISSING.reading)
+        return await textOfCellWithoutField(row, headers, property) ?? getWithin({ property, within: row })
+      },
       set: (property, value) => setWithin({ property, value, within: row }),
       doAction: description => doActionWithin({ description, within: row, notFound: `Action "${description}" not found in row` })
     }
@@ -187,6 +207,8 @@ module.exports = async function (testUserOptions) {
   }
 
   async function setWithin ({ property, value, within }) {
+    mustBeSaid(property, MISSING.writingPlace)
+    if (value === undefined || value === null) throw new Error(MISSING.writingText(property))
     await waitFor(noRunningProgress.bind(this))
     await writeUntilItStays(property, value, within)
   }
@@ -210,9 +232,24 @@ module.exports = async function (testUserOptions) {
   }
 
   async function getWithin ({ property, within }) {
+    mustBeSaid(property, MISSING.reading)
     await waitFor(noRunningProgress.bind(this))
     const relatedInput = await stablePropertyInput(property, 'read', within)
-    return relatedInput.getAttribute('value')
+    const value = await relatedInput.getAttribute('value')
+    await checkItIsTheOnlyValueNamed({ property, value, within })
+    return value
+  }
+
+  // Several fields with the same name and value give the same answer whichever
+  // is read; with different values no answer can be the right one.
+  async function checkItIsTheOnlyValueNamed ({ property, value, within = thePage }) {
+    const fields = await namedElements.allUsable({ kind: 'field', name: property, within: await within() })
+    if (fields.length < 2) return
+    const values = await Promise.all(fields.map(field => field.getAttribute('value')))
+    if (values.some(other => other !== value)) {
+      throw new Error(`Several "${property}" show different values: ${values.map(other => `"${other}"`).join(', ')}. The user cannot know which one to read`)
+    }
+    sharedNames.note({ name: property, count: fields.length, value })
   }
 
   function stablePropertyInput (property, interaction, within) {
@@ -310,6 +347,7 @@ module.exports = async function (testUserOptions) {
   }
 
   async function mustBeAbleTo (description) {
+    mustBeSaid(description, MISSING.ability)
     await waitFor(noRunningProgress.bind(this))
     const option = await stableElement({
       find: () => findActionFor(description),
@@ -324,7 +362,7 @@ module.exports = async function (testUserOptions) {
     if (closed) return
     closed = true
     await chrome.quit()
-    const reports = [recreatedElements.report(), partiallyPerceivedNames.report()].filter(Boolean)
+    const reports = [recreatedElements.report(), partiallyPerceivedNames.report(), sharedNames.report()].filter(Boolean)
     if (reports.length > 0) throw new Error(reports.join('\n\n'))
   }
 

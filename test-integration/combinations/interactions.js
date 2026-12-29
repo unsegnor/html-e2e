@@ -1,7 +1,7 @@
 const { expect } = require('chai')
 const expectToThrow = require('expect-to-throw')
 const { FIELD_VALUE } = require('./elements')
-const { NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT } = require('./situations')
+const { NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, CANNOT_KNOW_WHICH_ONE } = require('./situations')
 
 const HIDDEN = `"${NAME}" is on the page but hidden`
 
@@ -33,7 +33,8 @@ const interactions = [
       expect(await actor.get(name), `Reading "${name}" should give what the field shows once the page has finished loading`).to.equal(value)
     },
     [DOES_NOT_FIND_IT]: (user, { actor = user } = {}) => expectToThrow(`Property "${NAME}" not found`, () => actor.get(NAME)),
-    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.get(NAME))
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.get(NAME)),
+    [CANNOT_KNOW_WHICH_ONE]: (user, { actor = user } = {}) => expectToThrow(`Several "${NAME}" show different values: "40", "${FIELD_VALUE}"`, () => actor.get(NAME))
   },
   {
     name: 'set',

@@ -11,10 +11,12 @@ const FINDS_IT_BUT_CANNOT_WRITE_IN_IT = 'finds but cannot write in'
 const FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING = 'finds and uses (with a report on closing)'
 const CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN = 'cannot use the hidden'
 const SEES_IT_DISAPPEAR_WHEN_PRESSING_IT = 'sees disappear on pressing'
+const CANNOT_KNOW_WHICH_ONE = 'cannot know which one is meant by the name of'
 
 const SIGHTED_PEOPLE_LEFT_OUT = 'people who do not use a screen reader'
 const SCREEN_READER_USERS_LEFT_OUT = 'screen reader users'
 const ELEMENTS_REPLACED = 'replacing elements'
+const NAME_SHARED = 'share the same name'
 
 const situations = [
   {
@@ -172,8 +174,14 @@ const situations = [
   },
   {
     description: 'two elements have the same name',
-    page: element => element.render({ name: NAME }) + element.render({ name: NAME }),
-    expected: FINDS_AND_USES_IT
+    page: element => element.render({ name: NAME, asAnotherElement: true }) + element.render({ name: NAME }),
+    expected: { get: FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING },
+    reportMentions: NAME_SHARED
+  },
+  {
+    description: 'two elements have the same name and show different values',
+    page: element => element.render({ name: NAME, value: '40', asAnotherElement: true }) + element.render({ name: NAME }),
+    expected: { get: CANNOT_KNOW_WHICH_ONE }
   }
 ]
 
@@ -214,4 +222,4 @@ function removedOnPress () {
   return "<script>document.getElementById('control').addEventListener('mousedown', event => event.currentTarget.remove())</script>"
 }
 
-module.exports = { situations, NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING }
+module.exports = { situations, NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, CANNOT_KNOW_WHICH_ONE, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING }
