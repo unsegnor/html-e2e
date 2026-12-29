@@ -19,7 +19,7 @@ module.exports = [
   {
     situation: /^it shows only an (icon|image)/,
     elements: fields,
-    reason: 'A field is named by its label or placeholder; other ways of naming a field are issue #450'
+    reason: 'Fields hold values rather than icon or image content; accessible field names are tested in TestingFieldAccessibleNames.spec.js'
   },
   {
     situation: /^it shows only an (icon whose svg title|image|icon and its name is visually hidden text)/,

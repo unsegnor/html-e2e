@@ -11,16 +11,29 @@ const CANDIDATES_SCRIPT = String.raw`
     return rect.width > 1 || rect.height > 1
   }
 
-  function visibleText (node) {
+  function visibleText (node, exclude) {
+    if (node === exclude) return ''
     if (node.nodeType === Node.TEXT_NODE) return node.textContent
     if (node.nodeType !== Node.ELEMENT_NODE) return ''
     if (node.tagName.toLowerCase() === 'svg' || !perceivable(node)) return ''
-    return [...node.childNodes].map(visibleText).join('')
+    return [...node.childNodes].map(child => visibleText(child, exclude)).join('')
+  }
+
+  function rawText (node, exclude) {
+    if (node === exclude) return ''
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent
+    if (node.nodeType !== Node.ELEMENT_NODE) return ''
+    return [...node.childNodes].map(child => rawText(child, exclude)).join('')
   }
 
   function referenced (element) {
     const ids = (element.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)
     return ids.map(id => document.getElementById(id)).filter(Boolean)
+  }
+
+  function joinedNames (elements, read) {
+    const text = elements.map(read).map(part => part.trim()).filter(Boolean).join(' ')
+    return text ? [text] : []
   }
 
   function hiddenTexts (element) {
@@ -37,33 +50,39 @@ const CANDIDATES_SCRIPT = String.raw`
 
   function describeAction (element) {
     const shown = element.tagName.toLowerCase() === 'input' ? element.value : visibleText(element)
+    const refs = referenced(element)
     return {
       element,
       perceivable: perceivable(element),
       disabled: element.disabled === true || element.hasAttribute('disabled'),
-      visibleNames: [shown, ...referenced(element).filter(perceivable).map(visibleText)],
+      visibleNames: [shown, ...joinedNames(refs.filter(perceivable), visibleText)],
       tooltips: [...attributes(element, 'title'), ...[...element.querySelectorAll('svg title')].map(title => title.textContent)],
       onlyHeardNames: [...attributes(element, 'aria-label'), ...alternativeTexts(element)],
       hiddenTexts: hiddenTexts(element),
-      allText: [element.textContent, element.value || '', ...attributes(element, 'aria-label', 'title'), ...alternativeTexts(element), ...referenced(element).map(target => target.textContent)]
+      allText: [element.textContent, element.value || '', ...attributes(element, 'aria-label', 'title'), ...alternativeTexts(element), ...joinedNames(refs, target => target.textContent)]
     }
   }
 
   function describeField (element) {
     const labels = [...element.labels]
+    const refs = referenced(element)
     return {
       element,
       perceivable: perceivable(element),
       disabled: false,
       visibleNames: [
-        ...labels.filter(perceivable).map(visibleText),
+        ...joinedNames(labels.filter(perceivable), label => visibleText(label, element)),
         ...attributes(element, 'placeholder'),
-        ...referenced(element).filter(perceivable).map(visibleText)
+        ...joinedNames(refs.filter(perceivable), visibleText)
       ],
-      tooltips: [],
+      tooltips: attributes(element, 'title'),
       onlyHeardNames: attributes(element, 'aria-label'),
       hiddenTexts: [],
-      allText: [...labels.map(label => label.textContent), ...attributes(element, 'placeholder', 'aria-label'), ...referenced(element).map(target => target.textContent)]
+      allText: [
+        ...joinedNames(labels, label => rawText(label, element)),
+        ...attributes(element, 'placeholder', 'aria-label', 'title'),
+        ...joinedNames(refs, target => target.textContent)
+      ]
     }
   }
 
