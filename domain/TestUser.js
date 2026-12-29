@@ -77,6 +77,18 @@ async function getListItems (list) {
   return texts
 }
 
+async function textOfCellWithoutField (row, headers, property) {
+  const column = headers.indexOf(property.trim().toLowerCase())
+  if (column === -1) return undefined
+  const cell = (await (await row()).findElements(By.css('td')))[column]
+  if (!cell || (await cell.findElements(By.css('input, textarea'))).length > 0) return undefined
+  return cell.getText()
+}
+
+function thePage () {
+  return undefined
+}
+
 module.exports = async function (testUserOptions) {
   const { showBrowser } = testUserOptions ?? {}
   let closed = false
@@ -131,18 +143,6 @@ module.exports = async function (testUserOptions) {
       set: (property, value) => setWithin({ property, value, within: row }),
       doAction: description => doActionWithin({ description, within: row, notFound: `Action "${description}" not found in row` })
     }
-  }
-
-  async function textOfCellWithoutField (row, headers, property) {
-    const column = headers.indexOf(property.trim().toLowerCase())
-    if (column === -1) return undefined
-    const cell = (await (await row()).findElements(By.css('td')))[column]
-    if (!cell || (await cell.findElements(By.css('input, textarea'))).length > 0) return undefined
-    return cell.getText()
-  }
-
-  function thePage () {
-    return undefined
   }
 
   // A click only happens if the button pressed is the one released. When the
@@ -247,7 +247,8 @@ module.exports = async function (testUserOptions) {
     if (fields.length < 2) return
     const values = await Promise.all(fields.map(field => field.getAttribute('value')))
     if (values.some(other => other !== value)) {
-      throw new Error(`Several "${property}" show different values: ${values.map(other => `"${other}"`).join(', ')}. The user cannot know which one to read`)
+      const shown = values.map(other => '"' + other + '"').join(', ')
+      throw new Error(`Several "${property}" show different values: ${shown}. The user cannot know which one to read`)
     }
     sharedNames.note({ name: property, count: fields.length, value })
   }
