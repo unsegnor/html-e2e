@@ -54,7 +54,15 @@ describe('elements recreated while the page loads', function () {
   }
 
   it('continues the scenario and reports a field recreated when the user starts writing on it', async function () {
-    await server.setBody(pageThatRecreatesOnFocus(
+    await expectTextToSurviveRecreationOn('focusin')
+  })
+
+  it('writes the complete value when the first keystroke recreates the field', async function () {
+    await expectTextToSurviveRecreationOn('keydown')
+  })
+
+  async function expectTextToSurviveRecreationOn (event) {
+    await server.setBody(pageThatRecreatesOn(event,
       fieldWithLabel({type: 'text', label: 'test property', value: 'old'})
     ))
     await user.open(server.url)
@@ -63,7 +71,7 @@ describe('elements recreated while the page loads', function () {
 
     expect(await user.get('test property')).to.equal('new', 'What the user writes should stay in the field')
     await expectRecreationReportedOnClose('test property')
-  })
+  }
 
   it('explains the consequences of recreating elements and how to avoid it', async function () {
     await server.setBody(pageThatRecreatesWhileLoading(
@@ -117,12 +125,12 @@ describe('elements recreated while the page loads', function () {
     `
   }
 
-  function pageThatRecreatesOnFocus (content) {
+  function pageThatRecreatesOn (event, content) {
     return `
       <div id="recreated-container">${content}</div>
       <script>
         let recreated = false
-        document.addEventListener('focusin', function () {
+        document.addEventListener('${event}', function () {
           if (recreated) return
           recreated = true
           document.getElementById('recreated-container').innerHTML = ${JSON.stringify(content)}

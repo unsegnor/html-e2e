@@ -26,19 +26,14 @@ function sleep (ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-async function findNotingRecreations ({ find, noteRecreation, deadline }) {
-  while (true) {
-    try {
-      return await find()
-    } catch (error) {
-      if (!isStaleElementError(error) || Date.now() >= deadline) throw error
-      noteRecreation()
-      await sleep(STABILITY_POLL_MS)
-    }
+async function staysAttached (element, status) {
+  if (status) {
+    if (!status.wait) return true
+    await sleep(status.wait)
+    return !await isDetached(element)
   }
-}
 
-async function staysAttached (element) {
+  // Drivers without a preload script still need the original attachment check.
   const end = Date.now() + STABILITY_PERIOD_MS
   while (Date.now() < end) {
     if (await isDetached(element)) return false
@@ -191,8 +186,16 @@ module.exports = async function (testUserOptions) {
     const noteRecreation = () => recreatedElements.note({ name, interaction })
     const deadline = Date.now() + STABILITY_TIMEOUT_MS
     while (true) {
-      const element = await findNotingRecreations({ find, noteRecreation, deadline })
-      if (!element || Date.now() >= deadline || await staysAttached(element)) return element
+      try {
+        const element = await find()
+        if (!element || Date.now() >= deadline) return element
+        const status = await chrome.replacementStatus(element, STABILITY_PERIOD_MS)
+        if (status?.replaced) noteRecreation()
+        if (await staysAttached(element, status)) return element
+      } catch (error) {
+        if (!isStaleElementError(error) || Date.now() >= deadline) throw error
+        await sleep(STABILITY_POLL_MS)
+      }
       noteRecreation()
     }
   }
@@ -217,13 +220,17 @@ module.exports = async function (testUserOptions) {
   // in the new field; the replacement itself is still a defect to report.
   async function writeUntilItStays (property, value, within) {
     const deadline = Date.now() + STABILITY_TIMEOUT_MS
-    let input = await stablePropertyInput(property, 'write', within)
-    if (await cannotBeWritten(input)) throw new Error(`User is not able to write in "${property}"`)
-    await typeInto(input, value)
-    while (await isDetached(input) && Date.now() < deadline) {
+    while (true) {
+      const input = await stablePropertyInput(property, 'write', within)
+      if (await cannotBeWritten(input)) throw new Error(`User is not able to write in "${property}"`)
+      try {
+        await typeInto(input, value)
+        if (!await isDetached(input) || Date.now() >= deadline) return
+      } catch (error) {
+        // A focus handler can replace the field before clear or sendKeys returns.
+        if (!isStaleElementError(error) || Date.now() >= deadline) throw error
+      }
       recreatedElements.note({ name: property, interaction: 'write' })
-      input = await stablePropertyInput(property, 'write', within)
-      await typeInto(input, value)
     }
   }
 

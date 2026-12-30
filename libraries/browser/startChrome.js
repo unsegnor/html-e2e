@@ -9,6 +9,7 @@ const chrome = require('selenium-webdriver/chrome')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const observeReplacements = require('./elementReplacements')
 
 const RETRY_DELAY_MS = 200
 const PROFILE_PREFIX = 'html-e2e-'
@@ -40,10 +41,13 @@ async function launch ({ showBrowser, binary, profilesDir }) {
   options.addArguments('--user-data-dir=' + profileDir)
   if (!showBrowser) options.addArguments('--headless')
   if (binary) options.setChromeBinaryPath(binary)
+  let driver
   try {
-    const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build()
-    return { driver, quit: () => quit(driver, profileDir) }
+    driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build()
+    const replacementStatus = await observeReplacements(driver)
+    return { driver, replacementStatus, quit: () => quit(driver, profileDir) }
   } catch (error) {
+    if (driver) await driver.quit()
     removeProfile(profileDir)
     throw error
   }
