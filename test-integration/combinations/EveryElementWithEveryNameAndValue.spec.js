@@ -40,18 +40,26 @@ describe('every element with names and values of every kind', function () {
         await interactionNamed('get')[FINDS_AND_USES_IT](user, { name: 'notes', value: value.value })
       })
 
-      it(`set: the user writes in a ${element.description} a value that ${value.description}`, async function () {
-        await server.setBody(element.render({ name: 'notes' }))
-        await user.open(server.url)
+      if (canBeWrittenIn(element)) {
+        it(`set: the user writes in a ${element.description} a value that ${value.description}`, async function () {
+          await server.setBody(element.render({ name: 'notes' }))
+          await user.open(server.url)
 
-        await interactionNamed('set')[FINDS_AND_USES_IT](user, { name: 'notes', value: value.value })
-      })
+          await interactionNamed('set')[FINDS_AND_USES_IT](user, { name: 'notes', value: value.value })
+        })
+      }
     }
   }
 })
 
 function interactionsOn (element) {
-  return interactions.filter(interaction => interaction.on === element.kind && element.place.offers(interaction.name))
+  return interactions.filter(interaction => interaction.on === element.kind && element.place.offers(interaction.name) &&
+    (interaction.name !== 'set' || canBeWrittenIn(element)))
+}
+
+// Writing in a result nobody can write in is already checked in every situation.
+function canBeWrittenIn (element) {
+  return element.writable !== false
 }
 
 function interactionNamed (name) {

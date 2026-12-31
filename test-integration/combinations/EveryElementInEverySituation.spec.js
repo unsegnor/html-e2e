@@ -2,7 +2,7 @@ const { TestUser } = require('../../index')
 const { expect } = require('chai')
 const FakeServer = require('../../libraries/fake-server')
 const { elements } = require('./elements')
-const { situations, NAME, FINDS_AND_USES_IT, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING } = require('./situations')
+const { situations, NAME, FINDS_AND_USES_IT, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING, FINDS_IT_BUT_CANNOT_WRITE_IN_IT } = require('./situations')
 const { interactions } = require('./interactions')
 const notApplicable = require('./notApplicable')
 
@@ -19,7 +19,7 @@ describe('every element in every situation', function () {
     await server.close()
   })
 
-  for (const { element, situation, interaction, expected } of applicableCombinations()) {
+  for (const { element, situation, interaction, expected, reportsOnClosing } of applicableCombinations()) {
     it(`${interaction.name}: the user ${expected} a ${element.description} when ${situation.description}`, async function () {
       await server.setBody(element.place.around(situation.page(element)))
       await user.open(server.url)
@@ -27,7 +27,7 @@ describe('every element in every situation', function () {
 
       await interactionResult(interaction, expected)(user, { actor: await element.place.whoActs(user) })
 
-      if (expected === FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING) await expectReportOnClose(situation.reportMentions, namesTheUserLooksFor(element))
+      if (reportsOnClosing) await expectReportOnClose(situation.reportMentions, namesTheUserLooksFor(element))
     })
   }
 
@@ -61,7 +61,11 @@ function namesTheUserLooksFor (element) {
 function applicableCombinations () {
   return allCombinations()
     .filter(combination => !notApplicable.some(rule => excludedBy(rule, combination)))
-    .map(combination => ({ ...combination, expected: expectedOutcome(combination) }))
+    .map(combination => ({
+      ...combination,
+      expected: expectedOutcome(combination),
+      reportsOnClosing: decidedOutcome(combination) === FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING
+    }))
 }
 
 function allCombinations () {
@@ -83,10 +87,24 @@ function matchesSituation (ruleSituation, description) {
   return ruleSituation instanceof RegExp ? ruleSituation.test(description) : ruleSituation === description
 }
 
+function decidedOutcome ({ situation, interaction }) {
+  return typeof situation.expected === 'string' ? situation.expected : situation.expected[interaction.name]
+}
+
 function expectedOutcome ({ element, situation, interaction }) {
-  const expected = typeof situation.expected === 'string' ? situation.expected : situation.expected[interaction.name]
+  const expected = decidedOutcome({ situation, interaction })
   if (!expected) throw new Error(`Nobody decided what should happen when the user does ${interaction.name} on a ${element.description} and ${situation.description}. Add it to the situation or leave it out in notApplicable.js with a reason.`)
+  if (interaction.name === 'set' && cannotBeWrittenByAnyone(element) && findsAndUses(expected)) return FINDS_IT_BUT_CANNOT_WRITE_IN_IT
   return expected
+}
+
+// A result the page shows is read like a field, but nobody can write in it.
+function cannotBeWrittenByAnyone (element) {
+  return element.writable === false
+}
+
+function findsAndUses (expected) {
+  return [FINDS_AND_USES_IT, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING].includes(expected)
 }
 
 function interactionResult (interaction, expected) {

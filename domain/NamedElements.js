@@ -87,7 +87,7 @@ const CANDIDATES_SCRIPT = String.raw`
   if (kind === 'action') {
     return [...where.querySelectorAll('button, a, input[type=button], input[type=submit]')].map(describeAction)
   }
-  return [...where.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=tel], input[type=url]')].map(describeField)
+  return [...where.querySelectorAll('output, textarea, input:not([type]), input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=tel], input[type=url]')].map(describeField)
 `
 
 const LABELS_WITHOUT_FIELD_SCRIPT = `

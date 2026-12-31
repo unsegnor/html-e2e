@@ -33,7 +33,27 @@ const fields = [
   fieldNamedByPlaceholder({ type: 'textarea' }),
   fieldNamedByLabel({ type: 'password' }),
   fieldNamedByPlaceholder({ type: 'password' }),
-  fieldNamedByColumnHeader()
+  fieldNamedByColumnHeader(),
+  outputNamedByLabel()
+]
+
+const messages = [
+  message({
+    description: 'message in a status region',
+    html: ({ text, attributes }) => `<div role="status" ${attributes}>${text}</div>`
+  }),
+  message({
+    description: 'message in an alert',
+    html: ({ text, attributes }) => `<div role="alert" ${attributes}>${text}</div>`
+  }),
+  message({
+    description: 'message in a live region',
+    html: ({ text, attributes }) => `<div aria-live="polite" ${attributes}>${text}</div>`
+  }),
+  message({
+    description: 'message in an output without a label',
+    html: ({ text, attributes }) => `<output ${attributes}>${text}</output>`
+  })
 ]
 
 function action ({ description, nameIsIn, html }) {
@@ -45,6 +65,20 @@ function action ({ description, nameIsIn, html }) {
       (asAnotherElement ? '' : resultField()) +
       html({ name, attributes: `id="${ids(asAnotherElement).control}" onclick="${asAnotherElement ? MARK_OTHER_CLICKED : MARK_CLICKED}" ${nameAttributes} ${controlAttributes}` }),
     rename: newName => setProperty(ids().control, nameIsIn, newName),
+    fill: () => ''
+  }
+}
+
+function message ({ description, html }) {
+  return {
+    description,
+    kind: 'message',
+    namedBy: 'its text',
+    render: ({ name, nameAttributes = '', controlAttributes = '', asAnotherElement = false, announced = true }) => {
+      const attributes = `id="${ids(asAnotherElement).control}" ${nameAttributes} ${controlAttributes}`
+      return announced ? html({ text: name, attributes }) : `<p ${attributes}>${name}</p>`
+    },
+    rename: newText => setProperty(ids().control, 'innerText', newText),
     fill: () => ''
   }
 }
@@ -87,6 +121,22 @@ function fieldNamedByColumnHeader () {
       return `<table><caption>${asAnotherElement ? 'others' : TABLE}</caption>` +
         `<thead><tr><th>name</th><th id="${nameHolder}" ${nameAttributes}>${name}</th></tr></thead>` +
         `<tbody><tr><td>Ana</td><td>${field({ type: 'text', value, attributes: `id="${control}" ${controlAttributes}` })}</td></tr></tbody></table>`
+    },
+    rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
+    fill: value => setProperty(ids().control, 'value', value)
+  }
+}
+
+function outputNamedByLabel () {
+  return {
+    description: 'result shown in an output named by a label',
+    kind: 'field',
+    namedBy: 'label',
+    writable: false,
+    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+      const { nameHolder, control } = ids(asAnotherElement)
+      return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
+        `<output id="${control}" ${controlAttributes}>${value}</output>`
     },
     rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
     fill: value => setProperty(ids().control, 'value', value)
@@ -138,7 +188,7 @@ function placed (place) {
 
 module.exports = {
   elements: [
-    ...[...actions, ...fields].map(placed(onThePage)),
+    ...[...actions, ...fields, ...messages].map(placed(onThePage)),
     ...[...actions, ...fields.filter(field => field.isInATable)].map(placed(inATableRow))
   ],
   FIELD_VALUE

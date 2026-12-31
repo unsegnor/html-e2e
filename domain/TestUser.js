@@ -4,6 +4,8 @@ const RecreatedElements = require('./RecreatedElements')
 const NamedElements = require('./NamedElements')
 const PartiallyPerceivedNames = require('./PartiallyPerceivedNames')
 const SharedNames = require('./SharedNames')
+const Messages = require('./Messages')
+const MessagesNotReceivedByEveryone = require('./MessagesNotReceivedByEveryone')
 
 const STABILITY_PERIOD_MS = 200
 const STABILITY_POLL_MS = 25
@@ -14,6 +16,7 @@ const MISSING = {
   action: "Missing what the user wants to do, e.g. doAction('save')",
   ability: "Missing what the user should be able to do, e.g. mustBeAbleTo('save')",
   reading: "Missing what the user wants to read, e.g. get('email')",
+  message: "Missing which message the user should receive, e.g. mustReceiveMessage('Saved')",
   writingPlace: "Missing where the user wants to write, e.g. set('email', 'ana@example.com')",
   writingText: property => `Missing what the user wants to write in "${property}", e.g. set('${property}', 'some text')`
 }
@@ -36,6 +39,10 @@ async function findNotingRecreations ({ find, noteRecreation, deadline }) {
       await sleep(STABILITY_POLL_MS)
     }
   }
+}
+
+async function isAResultShownByThePage (element) {
+  return await element.getTagName() === 'output'
 }
 
 async function staysAttached (element) {
@@ -95,14 +102,17 @@ module.exports = async function (testUserOptions) {
   const recreatedElements = RecreatedElements()
   const partiallyPerceivedNames = PartiallyPerceivedNames()
   const sharedNames = SharedNames()
+  const messagesNotReceivedByEveryone = MessagesNotReceivedByEveryone()
 
   const chrome = await startChrome({ showBrowser })
   const driver = chrome.driver
   const namedElements = NamedElements(driver)
+  const messages = Messages(driver)
 
   const instance = Object.freeze({
     open,
     mustBeAbleTo,
+    mustReceiveMessage,
     get,
     getValueFor: get,
     set,
@@ -276,7 +286,7 @@ module.exports = async function (testUserOptions) {
   }
 
   async function cannotBeWritten (input) {
-    return await isDisabled(input) || await input.getAttribute('readonly') !== null
+    return await isAResultShownByThePage(input) || await isDisabled(input) || await input.getAttribute('readonly') !== null
   }
 
   async function isDisabled(element){
@@ -359,11 +369,31 @@ module.exports = async function (testUserOptions) {
     if (!option) throw await notFoundError({ kind: 'action', name: description, message: `User is not able to ${description}` })
   }
 
+  async function mustReceiveMessage (text) {
+    mustBeSaid(text, MISSING.message)
+    await waitFor(noRunningProgress)
+    const message = await stableElement({ find: () => receivedMessage(text), name: text, interaction: 'receive' })
+    if (!message) throw await messageNotReceivedError(text)
+  }
+
+  async function receivedMessage (text) {
+    const message = await waitFor(() => messages.received(text))
+    if (message?.leftOut) messagesNotReceivedByEveryone.note({ text, leftOut: message.leftOut })
+    return message?.element
+  }
+
+  async function messageNotReceivedError (text) {
+    const notReceived = `The user did not receive the message "${text}"`
+    const hiddenFrom = await messages.hiddenFrom(text)
+    if (hiddenFrom) return new Error(`${notReceived}: "${text}" is on the page but hidden from ${hiddenFrom}`)
+    return new Error(notReceived)
+  }
+
   async function close () {
     if (closed) return
     closed = true
     await chrome.quit()
-    const reports = [recreatedElements.report(), partiallyPerceivedNames.report(), sharedNames.report()].filter(Boolean)
+    const reports = [recreatedElements.report(), partiallyPerceivedNames.report(), sharedNames.report(), messagesNotReceivedByEveryone.report()].filter(Boolean)
     if (reports.length > 0) throw new Error(reports.join('\n\n'))
   }
 
