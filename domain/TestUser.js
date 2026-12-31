@@ -41,6 +41,10 @@ async function findNotingRecreations ({ find, noteRecreation, deadline }) {
   }
 }
 
+async function isAResultShownByThePage (element) {
+  return await element.getTagName() === 'output'
+}
+
 async function staysAttached (element) {
   const end = Date.now() + STABILITY_PERIOD_MS
   while (Date.now() < end) {
@@ -283,10 +287,6 @@ module.exports = async function (testUserOptions) {
 
   async function cannotBeWritten (input) {
     return await isAResultShownByThePage(input) || await isDisabled(input) || await input.getAttribute('readonly') !== null
-  }
-
-  async function isAResultShownByThePage (element) {
-    return await element.getTagName() === 'output'
   }
 
   async function isDisabled(element){
