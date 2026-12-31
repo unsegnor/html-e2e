@@ -11,7 +11,7 @@ html-e2e does not adapt to whatever HTML a developer writes. Instead, it enforce
 
 Examples:
 - `getAll('tasks')` only works if there is a `<ul>` or `<ol>` labeled by a visible heading (`<h1>`–`<h6>`). A list of `<div>` or `<span>` items is not recognised and the call throws an error.
-- `get('name')` only works with `<input>` or `<textarea>` elements associated to a `<label>`. A `<div>` displaying a value is not recognised.
+- `get('name')` only works with `<input>`, `<textarea>` or `<output>` elements associated to a `<label>`. A `<div>` displaying a value is not recognised: show a result in an `<output>` with its label, e.g. `<label for="total">Total</label><output id="total">42 €</output>`, and `get('total')` returns `'42 €'`. Nobody can write in an `<output>`, so `set('total', …)` fails.
 
 This is intentional: tests passing means the HTML is accessible, standards-compliant, and usable by screen readers and other agents — not just by this library.
 

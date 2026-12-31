@@ -4,6 +4,7 @@ const inputButtons = element => element.description.startsWith('input ')
 const allBut = include => element => !include(element)
 const namedBy = way => element => element.namedBy === way
 const inATableRow = element => element.description.endsWith('in a table row')
+const resultsShownByThePage = element => element.writable === false
 
 module.exports = [
   {
@@ -35,6 +36,11 @@ module.exports = [
     situation: 'the page recreates it when the user focuses it',
     interactions: ['get', 'mustBeAbleTo'],
     reason: 'Reading a field or checking that an action is available does not focus anything'
+  },
+  {
+    situation: 'the page recreates it when the user focuses it',
+    elements: resultsShownByThePage,
+    reason: 'Nobody can write in a result, so the user never focuses it'
   },
   {
     situation: 'the page removes it as soon as the user presses it',

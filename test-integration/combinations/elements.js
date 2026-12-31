@@ -33,7 +33,8 @@ const fields = [
   fieldNamedByPlaceholder({ type: 'textarea' }),
   fieldNamedByLabel({ type: 'password' }),
   fieldNamedByPlaceholder({ type: 'password' }),
-  fieldNamedByColumnHeader()
+  fieldNamedByColumnHeader(),
+  outputNamedByLabel()
 ]
 
 function action ({ description, nameIsIn, html }) {
@@ -87,6 +88,22 @@ function fieldNamedByColumnHeader () {
       return `<table><caption>${asAnotherElement ? 'others' : TABLE}</caption>` +
         `<thead><tr><th>name</th><th id="${nameHolder}" ${nameAttributes}>${name}</th></tr></thead>` +
         `<tbody><tr><td>Ana</td><td>${field({ type: 'text', value, attributes: `id="${control}" ${controlAttributes}` })}</td></tr></tbody></table>`
+    },
+    rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
+    fill: value => setProperty(ids().control, 'value', value)
+  }
+}
+
+function outputNamedByLabel () {
+  return {
+    description: 'result shown in an output named by a label',
+    kind: 'field',
+    namedBy: 'label',
+    writable: false,
+    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+      const { nameHolder, control } = ids(asAnotherElement)
+      return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
+        `<output id="${control}" ${controlAttributes}>${value}</output>`
     },
     rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
     fill: value => setProperty(ids().control, 'value', value)
