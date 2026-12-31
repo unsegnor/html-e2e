@@ -120,6 +120,12 @@ async function isARadioGroup (element) {
   return await element.getTagName() === 'fieldset' || await element.getAttribute('role') === 'radiogroup'
 }
 
+// Browsers ignore read-only on lists of options, checkboxes and radios: people can still change them.
+async function isReadOnly (input) {
+  if (await input.getTagName() === 'select' || await isACheckbox(input) || await isARadioGroup(input)) return false
+  return await input.getAttribute('readonly') !== null
+}
+
 async function isACheckbox (element) {
   return await element.getAttribute('type') === 'checkbox'
 }
@@ -352,12 +358,6 @@ module.exports = async function (testUserOptions) {
 
   async function cannotBeWritten (input) {
     return await isAResultShownByThePage(input) || await isDisabled(input) || await isReadOnly(input)
-  }
-
-  // Browsers ignore read-only on lists of options, checkboxes and radios: people can still change them.
-  async function isReadOnly (input) {
-    if (await input.getTagName() === 'select' || await isACheckbox(input) || await isARadioGroup(input)) return false
-    return await input.getAttribute('readonly') !== null
   }
 
   async function isDisabled(element){
