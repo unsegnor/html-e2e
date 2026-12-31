@@ -5,6 +5,16 @@ Library to run e2e tests against html writing them interface-agnostic. For examp
 ## Getting started
 Check the integration tests for examples of usage
 
+To check which actions are available without performing them:
+
+```js
+await user.mustBeAbleTo('edit')
+await user.mustNotBeAbleTo('delete')
+```
+
+Both checks look for actions in the same way. If the user can delete, the second check fails with `The user can delete, but should not be able to`.
+A successful `mustNotBeAbleTo` waits the full 5 seconds to make sure the action stays unavailable.
+
 ## Design principle: semantic HTML enforcement
 
 html-e2e does not adapt to whatever HTML a developer writes. Instead, it enforces semantically correct HTML by only recognising standard elements. If the HTML is not semantic, the test fails — which is the intended behaviour.

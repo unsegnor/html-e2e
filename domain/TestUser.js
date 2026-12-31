@@ -13,6 +13,7 @@ const MISSING = {
   page: "Missing which page the user wants to open, e.g. open('http://localhost:3000')",
   action: "Missing what the user wants to do, e.g. doAction('save')",
   ability: "Missing what the user should be able to do, e.g. mustBeAbleTo('save')",
+  inability: "Missing what the user should not be able to do, e.g. mustNotBeAbleTo('delete')",
   reading: "Missing what the user wants to read, e.g. get('email')",
   writingPlace: "Missing where the user wants to write, e.g. set('email', 'ana@example.com')",
   writingText: property => `Missing what the user wants to write in "${property}", e.g. set('${property}', 'some text')`
@@ -103,6 +104,7 @@ module.exports = async function (testUserOptions) {
   const instance = Object.freeze({
     open,
     mustBeAbleTo,
+    mustNotBeAbleTo,
     get,
     getValueFor: get,
     set,
@@ -266,12 +268,21 @@ module.exports = async function (testUserOptions) {
   }
 
   async function waitFor (fn) {
+    // Only the wait expiring means no match. A browser command can time out too.
+    let conditionError
+    async function check () {
+      try {
+        return await fn()
+      } catch (error) {
+        conditionError = error
+        throw error
+      }
+    }
+
     try {
-      return await driver.wait(async function () {
-        return fn()
-      }, 5000)
-    } catch (e) {
-      if (e.name != 'TimeoutError') throw e
+      return await driver.wait(check, 5000)
+    } catch (error) {
+      if (error === conditionError || error.name !== 'TimeoutError') throw error
     }
   }
 
@@ -347,16 +358,25 @@ module.exports = async function (testUserOptions) {
     return null
   }
 
-  async function mustBeAbleTo (description) {
-    mustBeSaid(description, MISSING.ability)
-    await waitFor(noRunningProgress.bind(this))
-    const option = await stableElement({
+  async function findActionToCheck (description) {
+    await waitFor(noRunningProgress)
+    return stableElement({
       find: () => findActionFor(description),
       name: description,
       interaction: 'check'
     })
+  }
 
+  async function mustBeAbleTo (description) {
+    mustBeSaid(description, MISSING.ability)
+    const option = await findActionToCheck(description)
     if (!option) throw await notFoundError({ kind: 'action', name: description, message: `User is not able to ${description}` })
+  }
+
+  async function mustNotBeAbleTo (description) {
+    mustBeSaid(description, MISSING.inability)
+    const option = await findActionToCheck(description)
+    if (option) throw new Error(`The user can ${description}, but should not be able to`)
   }
 
   async function close () {

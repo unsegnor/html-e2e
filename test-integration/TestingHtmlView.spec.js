@@ -2,6 +2,8 @@ const { TestUser } = require('../index')
 const { expect } = require('chai')
 const FakeServer = require('../libraries/fake-server')
 const expectToThrow = require('expect-to-throw')
+const { mock } = require('node:test')
+const { WebElement, error } = require('selenium-webdriver')
 const crypto = require('crypto');
 
 describe('testing html view', function () {
@@ -115,6 +117,18 @@ describe('testing html view', function () {
         })
       })
     })
+  })
+
+  it('mustNotBeAbleTo propagates a browser timeout while reading an action name', async function () {
+    server.setBody('<button>delete</button>')
+    await user.open(server.url)
+    const timeout = new error.TimeoutError('Reading the action name timed out')
+    const readName = mock.method(WebElement.prototype, 'getAccessibleName', async () => { throw timeout })
+    try {
+      await expectToThrow(timeout.message, () => user.mustNotBeAbleTo('delete'))
+    } finally {
+      readName.mock.restore()
+    }
   })
 
 //TODO: add support for progress

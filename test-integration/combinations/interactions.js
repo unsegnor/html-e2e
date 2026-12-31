@@ -27,6 +27,16 @@ const interactions = [
     [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => expectToThrow(HIDDEN, () => user.mustBeAbleTo(NAME))
   },
   {
+    name: 'mustNotBeAbleTo',
+    on: 'action',
+    [FINDS_AND_USES_IT]: async (user, { name = NAME } = {}) => {
+      await expectToThrow(`The user can ${name}, but should not be able to`, () => user.mustNotBeAbleTo(name))
+      expect(await user.get('result'), 'Checking an action should not perform it').to.equal('')
+    },
+    [DOES_NOT_FIND_IT]: user => user.mustNotBeAbleTo(NAME),
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => user.mustNotBeAbleTo(NAME)
+  },
+  {
     name: 'get',
     on: 'field',
     [FINDS_AND_USES_IT]: async (user, { name = NAME, value = FIELD_VALUE, actor = user } = {}) => {

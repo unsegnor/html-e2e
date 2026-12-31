@@ -133,7 +133,7 @@ const situations = [
   {
     description: 'it is disabled',
     page: element => element.render({ name: NAME, controlAttributes: 'disabled' }),
-    expected: { doAction: DOES_NOT_FIND_IT, mustBeAbleTo: DOES_NOT_FIND_IT, get: FINDS_AND_USES_IT, set: FINDS_IT_BUT_CANNOT_WRITE_IN_IT }
+    expected: { doAction: DOES_NOT_FIND_IT, mustBeAbleTo: DOES_NOT_FIND_IT, mustNotBeAbleTo: DOES_NOT_FIND_IT, get: FINDS_AND_USES_IT, set: FINDS_IT_BUT_CANNOT_WRITE_IN_IT }
   },
   {
     description: 'it is read-only',
@@ -170,7 +170,7 @@ const situations = [
   {
     description: 'the page removes it as soon as the user presses it',
     page: element => element.render({ name: NAME }) + removedOnPress(),
-    expected: { doAction: SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, mustBeAbleTo: FINDS_AND_USES_IT }
+    expected: { doAction: SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, mustBeAbleTo: FINDS_AND_USES_IT, mustNotBeAbleTo: FINDS_AND_USES_IT }
   },
   {
     description: 'two elements have the same name',

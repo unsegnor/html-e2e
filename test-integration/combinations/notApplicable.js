@@ -33,7 +33,7 @@ module.exports = [
   },
   {
     situation: 'the page recreates it when the user focuses it',
-    interactions: ['get', 'mustBeAbleTo'],
+    interactions: ['get', 'mustBeAbleTo', 'mustNotBeAbleTo'],
     reason: 'Reading a field or checking that an action is available does not focus anything'
   },
   {
@@ -48,7 +48,7 @@ module.exports = [
   },
   {
     situation: /^two elements have the same name/,
-    interactions: ['doAction', 'mustBeAbleTo', 'set'],
+    interactions: ['doAction', 'mustBeAbleTo', 'mustNotBeAbleTo', 'set'],
     reason: 'Not decided yet: pressing or writing in only one of them changes what happens'
   },
   {
