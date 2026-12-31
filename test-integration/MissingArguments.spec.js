@@ -15,6 +15,7 @@ const examples = [
   { call: 'doAction()', does: user => user.doAction(), says: "Missing what the user wants to do, e.g. doAction('save')" },
   { call: "doAction('')", does: user => user.doAction(''), says: "Missing what the user wants to do, e.g. doAction('save')" },
   { call: 'mustBeAbleTo()', does: user => user.mustBeAbleTo(), says: "Missing what the user should be able to do, e.g. mustBeAbleTo('save')" },
+  { call: 'mustReceiveMessage()', does: user => user.mustReceiveMessage(), says: "Missing which message the user should receive, e.g. mustReceiveMessage('Saved')" },
   { call: 'get()', does: user => user.get(), says: "Missing what the user wants to read, e.g. get('email')" },
   { call: 'set()', does: user => user.set(), says: "Missing where the user wants to write, e.g. set('email', 'ana@example.com')" },
   { call: "set('notes')", does: user => user.set('notes'), says: `Missing what the user wants to write in "notes", e.g. set('notes', 'some text')` },

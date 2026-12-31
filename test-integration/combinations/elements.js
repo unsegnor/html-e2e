@@ -37,6 +37,25 @@ const fields = [
   outputNamedByLabel()
 ]
 
+const messages = [
+  message({
+    description: 'message in a status region',
+    html: ({ text, attributes }) => `<div role="status" ${attributes}>${text}</div>`
+  }),
+  message({
+    description: 'message in an alert',
+    html: ({ text, attributes }) => `<div role="alert" ${attributes}>${text}</div>`
+  }),
+  message({
+    description: 'message in a live region',
+    html: ({ text, attributes }) => `<div aria-live="polite" ${attributes}>${text}</div>`
+  }),
+  message({
+    description: 'message in an output without a label',
+    html: ({ text, attributes }) => `<output ${attributes}>${text}</output>`
+  })
+]
+
 function action ({ description, nameIsIn, html }) {
   return {
     description,
@@ -46,6 +65,20 @@ function action ({ description, nameIsIn, html }) {
       (asAnotherElement ? '' : resultField()) +
       html({ name, attributes: `id="${ids(asAnotherElement).control}" onclick="${asAnotherElement ? MARK_OTHER_CLICKED : MARK_CLICKED}" ${nameAttributes} ${controlAttributes}` }),
     rename: newName => setProperty(ids().control, nameIsIn, newName),
+    fill: () => ''
+  }
+}
+
+function message ({ description, html }) {
+  return {
+    description,
+    kind: 'message',
+    namedBy: 'its text',
+    render: ({ name, nameAttributes = '', controlAttributes = '', asAnotherElement = false, announced = true }) => {
+      const attributes = `id="${ids(asAnotherElement).control}" ${nameAttributes} ${controlAttributes}`
+      return announced ? html({ text: name, attributes }) : `<p ${attributes}>${name}</p>`
+    },
+    rename: newText => setProperty(ids().control, 'innerText', newText),
     fill: () => ''
   }
 }
@@ -155,7 +188,7 @@ function placed (place) {
 
 module.exports = {
   elements: [
-    ...[...actions, ...fields].map(placed(onThePage)),
+    ...[...actions, ...fields, ...messages].map(placed(onThePage)),
     ...[...actions, ...fields.filter(field => field.isInATable)].map(placed(inATableRow))
   ],
   FIELD_VALUE

@@ -27,6 +27,13 @@ const interactions = [
     [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => expectToThrow(HIDDEN, () => user.mustBeAbleTo(NAME))
   },
   {
+    name: 'mustReceiveMessage',
+    on: 'message',
+    [FINDS_AND_USES_IT]: (user, { name = NAME } = {}) => user.mustReceiveMessage(name),
+    [DOES_NOT_FIND_IT]: user => expectToThrow(`The user did not receive the message "${NAME}"`, () => user.mustReceiveMessage(NAME)),
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: user => expectToThrow(HIDDEN, () => user.mustReceiveMessage(NAME))
+  },
+  {
     name: 'get',
     on: 'field',
     [FINDS_AND_USES_IT]: async (user, { name = NAME, value = FIELD_VALUE, actor = user } = {}) => {

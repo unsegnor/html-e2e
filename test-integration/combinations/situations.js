@@ -18,6 +18,10 @@ const SCREEN_READER_USERS_LEFT_OUT = 'screen reader users'
 const ELEMENTS_REPLACED = 'replacing elements'
 const NAME_SHARED = 'share the same name'
 
+function onEveryControl (outcome) {
+  return { doAction: outcome, mustBeAbleTo: outcome, get: outcome, set: outcome }
+}
+
 const situations = [
   {
     description: 'its name is shown just as the user says it',
@@ -84,7 +88,14 @@ const situations = [
   {
     description: 'its visible name is hidden from screen readers',
     page: element => element.render({ name: NAME, nameAttributes: 'aria-hidden="true"' }),
-    expected: CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN
+    expected: { ...onEveryControl(CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN), mustReceiveMessage: FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING },
+    reportMentions: SCREEN_READER_USERS_LEFT_OUT
+  },
+  {
+    description: 'it is shown but not announced to screen readers',
+    page: element => element.render({ name: NAME, announced: false }),
+    expected: { mustReceiveMessage: FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING },
+    reportMentions: SCREEN_READER_USERS_LEFT_OUT
   },
   {
     description: 'screen readers hear another name than the one shown',
@@ -153,7 +164,8 @@ const situations = [
   {
     description: 'its name is visually hidden for screen readers only',
     page: element => element.render({ name: NAME, nameAttributes: `style="${VISUALLY_HIDDEN}"` }),
-    expected: CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN
+    expected: { ...onEveryControl(CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN), mustReceiveMessage: FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING },
+    reportMentions: SIGHTED_PEOPLE_LEFT_OUT
   },
   {
     description: 'the page recreates it while loading',
@@ -175,7 +187,7 @@ const situations = [
   {
     description: 'two elements have the same name',
     page: element => element.render({ name: NAME, asAnotherElement: true }) + element.render({ name: NAME }),
-    expected: { get: FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING },
+    expected: { get: FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING, mustReceiveMessage: FINDS_AND_USES_IT },
     reportMentions: NAME_SHARED
   },
   {
