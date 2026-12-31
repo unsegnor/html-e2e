@@ -74,8 +74,12 @@ async function chooseOption ({ list, text, property }) {
 }
 
 function notOfferedError ({ property, text, offered }) {
-  const choices = offered.map(choice => '"' + choice + '"').join(', ')
-  return new Error(`"${property}" does not offer "${text}". The user can choose: ${choices}`)
+  return new Error(`"${property}" does not offer "${text}". ${whatTheUserCanChoose(offered)}`)
+}
+
+function whatTheUserCanChoose (offered) {
+  if (offered.length === 0) return 'There is nothing to choose yet'
+  return 'The user can choose: ' + offered.map(choice => '"' + choice + '"').join(', ')
 }
 
 async function findAsync (items, matches) {

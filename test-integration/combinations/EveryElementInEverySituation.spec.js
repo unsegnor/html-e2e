@@ -25,7 +25,7 @@ describe('every element in every situation', function () {
       await user.open(server.url)
       if (situation.before) await situation.before(user)
 
-      await interactionResult(interaction, expected)(user, { values: element.values, actor: await element.place.whoActs(user) })
+      await interactionResult(interaction, expected)(user, { values: { ...element.values, ...situation.shows }, actor: await element.place.whoActs(user) })
 
       if (reportsOnClosing) await expectReportOnClose(situation.reportMentions, namesTheUserLooksFor(element))
     })

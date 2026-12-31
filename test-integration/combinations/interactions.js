@@ -52,8 +52,13 @@ const interactions = [
     [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { values = TEXT_VALUES, actor = user } = {}) => expectToThrow(HIDDEN, () => actor.set(NAME, values.new)),
     [FINDS_IT_BUT_CANNOT_WRITE_IN_IT]: (user, { values = TEXT_VALUES, actor = user } = {}) => expectToThrow(`User is not able to write in "${NAME}"`, () => actor.set(NAME, values.new)),
     [DOES_NOT_FIND_WHAT_TO_CHOOSE_IN]: (user, { values = TEXT_VALUES, actor = user } = {}) =>
-      expectToThrow(`"${NAME}" does not offer "${values.new}". The user can choose: "${values.shown}", "${values.other}"`, () => actor.set(NAME, values.new))
+      expectToThrow(`"${NAME}" does not offer "${values.new}". ${whatTheUserCanChoose(values.offered ?? [values.shown, values.other])}`, () => actor.set(NAME, values.new))
   }
 ]
+
+function whatTheUserCanChoose (offered) {
+  if (offered.length === 0) return 'There is nothing to choose yet'
+  return 'The user can choose: ' + offered.map(option => `"${option}"`).join(', ')
+}
 
 module.exports = { interactions }

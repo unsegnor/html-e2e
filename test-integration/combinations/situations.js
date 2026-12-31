@@ -146,6 +146,18 @@ const situations = [
     expected: { set: DOES_NOT_FIND_WHAT_TO_CHOOSE_IN }
   },
   {
+    description: 'nothing is chosen in it yet',
+    page: element => element.render({ name: NAME, nothingChosen: true }),
+    shows: { shown: '' },
+    expected: FINDS_AND_USES_IT
+  },
+  {
+    description: 'it offers nothing to choose yet',
+    page: element => element.render({ name: NAME, offersNothing: true }),
+    shows: { shown: '', offered: [] },
+    expected: { get: FINDS_AND_USES_IT, set: DOES_NOT_FIND_WHAT_TO_CHOOSE_IN }
+  },
+  {
     description: 'it is disabled',
     page: element => element.render({ name: NAME, controlAttributes: 'disabled' }),
     expected: { doAction: DOES_NOT_FIND_IT, mustBeAbleTo: DOES_NOT_FIND_IT, get: FINDS_AND_USES_IT, set: FINDS_IT_BUT_CANNOT_WRITE_IN_IT }

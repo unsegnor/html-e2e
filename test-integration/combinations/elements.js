@@ -154,9 +154,9 @@ function selectNamedByLabel () {
     namedBy: 'label',
     readOnlyIsIgnored: true,
     offersOptions: true,
-    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false, offersTheNewValue = true, alsoOffering = [] }) => {
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false, offersTheNewValue = true, alsoOffering = [], offersNothing = false }) => {
       const { nameHolder, control } = ids(asAnotherElement)
-      const options = offeredOptions({ value, offersTheNewValue, alsoOffering })
+      const options = (offersNothing ? [] : offeredOptions({ value, offersTheNewValue, alsoOffering }))
         .map(option => `<option value="${codeOf(option)}"${option === value ? ' selected' : ''}>${option}</option>`)
       return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
         `<select id="${control}" ${controlAttributes}>${options.join('')}</select>`
@@ -173,10 +173,10 @@ function radioGroupNamedByLegend () {
     namedBy: 'legend',
     readOnlyIsIgnored: true,
     offersOptions: true,
-    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false, offersTheNewValue = true, alsoOffering = [] }) => {
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false, offersTheNewValue = true, alsoOffering = [], nothingChosen = false }) => {
       const { nameHolder, control } = ids(asAnotherElement)
       const options = offeredOptions({ value, offersTheNewValue, alsoOffering })
-        .map(option => `<label><input type="radio" name="${control}" value="${codeOf(option)}"${option === value ? ' checked' : ''}>${option}</label>`)
+        .map(option => `<label><input type="radio" name="${control}" value="${codeOf(option)}"${option === value && !nothingChosen ? ' checked' : ''}>${option}</label>`)
       return `<fieldset id="${control}" ${controlAttributes}><legend id="${nameHolder}" ${nameAttributes}>${name}</legend>${options.join('')}</fieldset>`
     },
     rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
