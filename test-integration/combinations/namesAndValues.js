@@ -6,7 +6,7 @@ const names = [
 ]
 
 const values = [
-  { description: 'is empty', value: '' },
+  { description: 'is empty', value: '', onlyIn: element => element.namedBy !== 'legend' },
   { description: 'has accents and quotes', value: `café "solo" y l'eau` },
   { description: 'has several lines', value: 'first line\nsecond line', onlyIn: element => element.description.startsWith('textarea') }
 ]

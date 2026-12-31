@@ -25,16 +25,16 @@ describe('every element with names and values of every kind', function () {
           await server.setBody(element.place.around(element.render({ name: asHtmlText(name.shown) })))
           await user.open(server.url)
 
-          await interaction[FINDS_AND_USES_IT](user, { name: name.said, actor: await element.place.whoActs(user) })
+          await interaction[FINDS_AND_USES_IT](user, { name: name.said, values: element.values, actor: await element.place.whoActs(user) })
         })
       }
     }
   }
 
   for (const element of elements.filter(element => element.kind === 'field')) {
-    for (const value of values.filter(value => !value.onlyIn || value.onlyIn(element))) {
+    for (const value of valueExamplesFor(element)) {
       it(`get: the user reads a ${element.description} whose value ${value.description}`, async function () {
-        await server.setBody(element.render({ name: 'notes', value: asHtmlText(value.value) }))
+        await server.setBody(element.render({ name: 'notes', value: asHtml(value.value) }))
         await user.open(server.url)
 
         await interactionNamed('get')[FINDS_AND_USES_IT](user, { name: 'notes', value: value.value })
@@ -42,7 +42,7 @@ describe('every element with names and values of every kind', function () {
 
       if (canBeWrittenIn(element)) {
         it(`set: the user writes in a ${element.description} a value that ${value.description}`, async function () {
-          await server.setBody(element.render({ name: 'notes' }))
+          await server.setBody(element.render({ name: 'notes', alsoOffering: [asHtml(value.value)] }))
           await user.open(server.url)
 
           await interactionNamed('set')[FINDS_AND_USES_IT](user, { name: 'notes', value: value.value })
@@ -51,6 +51,14 @@ describe('every element with names and values of every kind', function () {
     }
   }
 })
+
+function valueExamplesFor (element) {
+  return element.valueExamples ?? values.filter(value => !value.onlyIn || value.onlyIn(element))
+}
+
+function asHtml (value) {
+  return typeof value === 'string' ? asHtmlText(value) : value
+}
 
 function interactionsOn (element) {
   return interactions.filter(interaction => interaction.on === element.kind && element.place.offers(interaction.name) &&

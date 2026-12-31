@@ -1,5 +1,3 @@
-const { FIELD_VALUE } = require('./elements')
-
 const NAME = 'date of birth'
 const LOADING = 'loading'
 const ICON = '🗑'
@@ -12,6 +10,7 @@ const FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING = 'finds and uses (with a repor
 const CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN = 'cannot use the hidden'
 const SEES_IT_DISAPPEAR_WHEN_PRESSING_IT = 'sees disappear on pressing'
 const CANNOT_KNOW_WHICH_ONE = 'cannot know which one is meant by the name of'
+const DOES_NOT_FIND_WHAT_TO_CHOOSE_IN = 'does not find what to choose in'
 
 const SIGHTED_PEOPLE_LEFT_OUT = 'people who do not use a screen reader'
 const SCREEN_READER_USERS_LEFT_OUT = 'screen reader users'
@@ -111,7 +110,7 @@ const situations = [
   {
     description: 'another element before it has a longer name that contains its name',
     page: element =>
-      element.render({ name: `${NAME} of your partner`, value: 'not this one', asAnotherElement: true }) +
+      element.render({ name: `${NAME} of your partner`, value: element.values.other, asAnotherElement: true }) +
       element.render({ name: NAME }),
     expected: FINDS_AND_USES_IT
   },
@@ -137,9 +136,14 @@ const situations = [
     description: 'the page shows a progress indicator until it finishes loading',
     page: element =>
       '<progress></progress>' +
-      element.render({ name: NAME, value: LOADING }) +
-      afterMilliseconds(2000, `document.querySelector('progress').remove(); ${element.fill(FIELD_VALUE)}`),
+      element.render({ name: NAME, value: element.values.other }) +
+      afterMilliseconds(2000, `document.querySelector('progress').remove(); ${element.fill(element.values.shown)}`),
     expected: FINDS_AND_USES_IT
+  },
+  {
+    description: 'it does not offer what the user wants to choose',
+    page: element => element.render({ name: NAME, offersTheNewValue: false }),
+    expected: { set: DOES_NOT_FIND_WHAT_TO_CHOOSE_IN }
   },
   {
     description: 'it is disabled',
@@ -149,7 +153,7 @@ const situations = [
   {
     description: 'it is read-only',
     page: element => element.render({ name: NAME, controlAttributes: 'readonly' }),
-    expected: { get: FINDS_AND_USES_IT, set: FINDS_IT_BUT_CANNOT_WRITE_IN_IT }
+    expected: element => element.readOnlyIsIgnored ? FINDS_AND_USES_IT : { get: FINDS_AND_USES_IT, set: FINDS_IT_BUT_CANNOT_WRITE_IN_IT }
   },
   {
     description: 'its name is hidden with display none',
@@ -192,7 +196,7 @@ const situations = [
   },
   {
     description: 'two elements have the same name and show different values',
-    page: element => element.render({ name: NAME, value: '40', asAnotherElement: true }) + element.render({ name: NAME }),
+    page: element => element.render({ name: NAME, value: element.values.other, asAnotherElement: true }) + element.render({ name: NAME }),
     expected: { get: CANNOT_KNOW_WHICH_ONE }
   }
 ]
@@ -234,4 +238,4 @@ function removedOnPress () {
   return "<script>document.getElementById('control').addEventListener('mousedown', event => event.currentTarget.remove())</script>"
 }
 
-module.exports = { situations, NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, CANNOT_KNOW_WHICH_ONE, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING }
+module.exports = { situations, NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, CANNOT_KNOW_WHICH_ONE, DOES_NOT_FIND_WHAT_TO_CHOOSE_IN, FINDS_AND_USES_IT_WITH_A_REPORT_ON_CLOSING }
