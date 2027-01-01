@@ -1,5 +1,6 @@
 const TEXT_VALUES = { shown: '18', other: '40', new: 'new value' }
 const TICKED = { shown: true, other: false, new: false }
+const DATES = { shown: '2026-12-31', other: '2025-01-15', new: '2027-03-04' }
 const TABLE = 'people'
 const MARK_CLICKED = "document.getElementById('result').value = document.querySelector('progress') ? 'clicked while loading' : 'clicked'"
 const MARK_OTHER_CLICKED = "document.getElementById('result').value = 'clicked another element'"
@@ -33,6 +34,7 @@ const fields = [
   fieldNamedByLabel({ type: 'textarea' }),
   fieldNamedByPlaceholder({ type: 'textarea' }),
   fieldNamedByLabel({ type: 'password' }),
+  dateFieldNamedByLabel(),
   fieldNamedByPlaceholder({ type: 'password' }),
   fieldNamedByColumnHeader(),
   outputNamedByLabel(),
@@ -87,18 +89,30 @@ function message ({ description, html }) {
   }
 }
 
-function fieldNamedByLabel ({ type }) {
+function fieldNamedByLabel ({ type, values = TEXT_VALUES }) {
   return {
     description: `${type} field named by a label`,
     kind: 'field',
     namedBy: 'label',
-    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+    values,
+    render: ({ name, value = values.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
       const { nameHolder, control } = ids(asAnotherElement)
       return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
         field({ type, value, attributes: `id="${control}" ${controlAttributes}` })
     },
     rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
     fill: value => setProperty(ids().control, 'value', value)
+  }
+}
+
+function dateFieldNamedByLabel () {
+  return {
+    ...fieldNamedByLabel({ type: 'date', values: DATES }),
+    valueExamples: [
+      { description: 'is empty', value: '' },
+      { description: 'has a day and a month that could be swapped', value: '2027-01-05' },
+      { description: 'is the 29th of February of a leap year', value: '2028-02-29' }
+    ]
   }
 }
 

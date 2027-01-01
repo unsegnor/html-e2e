@@ -58,8 +58,40 @@ async function putValue ({ input, value, property }) {
   if (await input.getTagName() === 'select') return chooseOption({ list: input, text: value, property })
   if (await isARadioGroup(input)) return chooseRadio({ group: input, text: value, property })
   if (await isACheckbox(input)) return tick(input, value)
+  if (await isADateField(input)) return typeDate({ input, isoDate: value, property })
   await input.clear()
   await input.sendKeys(value)
+}
+
+async function isADateField (input) {
+  return await input.getAttribute('type') === 'date'
+}
+
+async function typeDate ({ input, isoDate, property }) {
+  if (isoDate !== '' && !isAnIsoDate(isoDate)) throw notAnIsoDateError(property)
+  await input.clear()
+  if (isoDate === '') return
+  await input.sendKeys(await inTheOrderTheBrowserShowsDates({ input, isoDate }))
+}
+
+function isAnIsoDate (text) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text)
+}
+
+function notAnIsoDateError (property) {
+  return new Error(`"${property}" is a date: write it as year-month-day, e.g. set('${property}', '2026-12-31')`)
+}
+
+// A person types the day, month and year in the order the browser shows them,
+// which depends on the browser's language.
+async function inTheOrderTheBrowserShowsDates ({ input, isoDate }) {
+  const [year, month, day] = isoDate.split('-')
+  const typed = { year, month, day }
+  const order = await input.getDriver().executeScript(`
+    return new Intl.DateTimeFormat(navigator.language).formatToParts(new Date(2000, 0, 2))
+      .map(part => part.type)
+      .filter(type => ['year', 'month', 'day'].includes(type))`)
+  return order.map(part => typed[part]).join('')
 }
 
 // A person opens the list before choosing; a page that replaces the list when
