@@ -101,7 +101,7 @@ const CANDIDATES_SCRIPT = String.raw`
   if (kind === 'action') {
     return [...where.querySelectorAll('button, a, input[type=button], input[type=submit]')].map(describeAction)
   }
-  return [...where.querySelectorAll('output, select, input[type=checkbox], textarea, input:not([type]), input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=tel], input[type=url]')].map(describeField)
+  return [...where.querySelectorAll('output, select, input[type=checkbox], input[type=date], textarea, input:not([type]), input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=tel], input[type=url]')].map(describeField)
     .concat([...where.querySelectorAll('fieldset:has(input[type=radio]), [role=radiogroup]')].map(describeGroup))
 `
 
