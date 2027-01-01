@@ -7,12 +7,15 @@ const inATableRow = element => element.description.endsWith('in a table row')
 const resultsShownByThePage = element => element.writable === false
 const messages = element => element.kind === 'message'
 const controls = allBut(messages)
+const offeringOptions = element => element.offersOptions === true
+const radioGroups = namedBy('legend')
+const listsOfOptions = element => offeringOptions(element) && !radioGroups(element)
 
 module.exports = [
   {
     situation: 'its label ends with a colon',
-    elements: allBut(namedBy('label')),
-    reason: 'Only labels are written with a trailing colon'
+    elements: element => !namedBy('label')(element) && !namedBy('legend')(element),
+    reason: 'Only labels and legends are written with a trailing colon'
   },
   {
     situation: 'its placeholder ends with dots',
@@ -63,6 +66,26 @@ module.exports = [
     situation: 'two elements have the same name and show different values',
     elements: messages,
     reason: 'A message has no value apart from its text'
+  },
+  {
+    situation: 'it does not offer what the user wants to choose',
+    elements: allBut(offeringOptions),
+    reason: 'Only lists of options and radio groups limit what the user can choose'
+  },
+  {
+    situation: 'it does not offer what the user wants to choose',
+    interactions: ['get'],
+    reason: 'Reading shows what is chosen, whatever else the list offers'
+  },
+  {
+    situation: 'nothing is chosen in it yet',
+    elements: allBut(radioGroups),
+    reason: 'A list of options always shows one of its options chosen; other fields have nothing to choose'
+  },
+  {
+    situation: 'it offers nothing to choose yet',
+    elements: allBut(listsOfOptions),
+    reason: 'A group without radios is not a group of options; other fields have nothing to choose'
   },
   {
     situation: 'it is read-only',

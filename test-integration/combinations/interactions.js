@@ -1,11 +1,9 @@
 const { expect } = require('chai')
 const expectToThrow = require('expect-to-throw')
-const { FIELD_VALUE } = require('./elements')
-const { NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, CANNOT_KNOW_WHICH_ONE } = require('./situations')
+const { TEXT_VALUES } = require('./elements')
+const { NAME, FINDS_AND_USES_IT, DOES_NOT_FIND_IT, FINDS_IT_BUT_CANNOT_WRITE_IN_IT, CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN, SEES_IT_DISAPPEAR_WHEN_PRESSING_IT, CANNOT_KNOW_WHICH_ONE, DOES_NOT_FIND_WHAT_TO_CHOOSE_IN } = require('./situations')
 
 const HIDDEN = `"${NAME}" is on the page but hidden`
-
-const NEW_VALUE = 'new value'
 
 const interactions = [
   {
@@ -36,24 +34,31 @@ const interactions = [
   {
     name: 'get',
     on: 'field',
-    [FINDS_AND_USES_IT]: async (user, { name = NAME, value = FIELD_VALUE, actor = user } = {}) => {
+    [FINDS_AND_USES_IT]: async (user, { name = NAME, values = TEXT_VALUES, value = values.shown, actor = user } = {}) => {
       expect(await actor.get(name), `Reading "${name}" should give what the field shows once the page has finished loading`).to.equal(value)
     },
     [DOES_NOT_FIND_IT]: (user, { actor = user } = {}) => expectToThrow(`Property "${NAME}" not found`, () => actor.get(NAME)),
     [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.get(NAME)),
-    [CANNOT_KNOW_WHICH_ONE]: (user, { actor = user } = {}) => expectToThrow(`Several "${NAME}" show different values: "40", "${FIELD_VALUE}"`, () => actor.get(NAME))
+    [CANNOT_KNOW_WHICH_ONE]: (user, { values = TEXT_VALUES, actor = user } = {}) => expectToThrow(`Several "${NAME}" show different values: "${values.other}", "${values.shown}"`, () => actor.get(NAME))
   },
   {
     name: 'set',
     on: 'field',
-    [FINDS_AND_USES_IT]: async (user, { name = NAME, value = NEW_VALUE, actor = user } = {}) => {
+    [FINDS_AND_USES_IT]: async (user, { name = NAME, values = TEXT_VALUES, value = values.new, actor = user } = {}) => {
       await actor.set(name, value)
       expect(await actor.get(name), `What the user writes in "${name}" should stay in the field`).to.equal(value)
     },
-    [DOES_NOT_FIND_IT]: (user, { actor = user } = {}) => expectToThrow(`Property "${NAME}" not found`, () => actor.set(NAME, NEW_VALUE)),
-    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { actor = user } = {}) => expectToThrow(HIDDEN, () => actor.set(NAME, NEW_VALUE)),
-    [FINDS_IT_BUT_CANNOT_WRITE_IN_IT]: (user, { actor = user } = {}) => expectToThrow(`User is not able to write in "${NAME}"`, () => actor.set(NAME, NEW_VALUE))
+    [DOES_NOT_FIND_IT]: (user, { values = TEXT_VALUES, actor = user } = {}) => expectToThrow(`Property "${NAME}" not found`, () => actor.set(NAME, values.new)),
+    [CANNOT_USE_IT_BECAUSE_IT_IS_HIDDEN]: (user, { values = TEXT_VALUES, actor = user } = {}) => expectToThrow(HIDDEN, () => actor.set(NAME, values.new)),
+    [FINDS_IT_BUT_CANNOT_WRITE_IN_IT]: (user, { values = TEXT_VALUES, actor = user } = {}) => expectToThrow(`User is not able to write in "${NAME}"`, () => actor.set(NAME, values.new)),
+    [DOES_NOT_FIND_WHAT_TO_CHOOSE_IN]: (user, { values = TEXT_VALUES, actor = user } = {}) =>
+      expectToThrow(`"${NAME}" does not offer "${values.new}". ${whatTheUserCanChoose(values.offered ?? [values.shown, values.other])}`, () => actor.set(NAME, values.new))
   }
 ]
+
+function whatTheUserCanChoose (offered) {
+  if (offered.length === 0) return 'There is nothing to choose yet'
+  return 'The user can choose: ' + offered.map(option => `"${option}"`).join(', ')
+}
 
 module.exports = { interactions }

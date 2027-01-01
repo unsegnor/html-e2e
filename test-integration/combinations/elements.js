@@ -1,4 +1,5 @@
-const FIELD_VALUE = '18'
+const TEXT_VALUES = { shown: '18', other: '40', new: 'new value' }
+const TICKED = { shown: true, other: false, new: false }
 const TABLE = 'people'
 const MARK_CLICKED = "document.getElementById('result').value = document.querySelector('progress') ? 'clicked while loading' : 'clicked'"
 const MARK_OTHER_CLICKED = "document.getElementById('result').value = 'clicked another element'"
@@ -34,7 +35,10 @@ const fields = [
   fieldNamedByLabel({ type: 'password' }),
   fieldNamedByPlaceholder({ type: 'password' }),
   fieldNamedByColumnHeader(),
-  outputNamedByLabel()
+  outputNamedByLabel(),
+  selectNamedByLabel(),
+  checkboxNamedByLabel(),
+  radioGroupNamedByLegend()
 ]
 
 const messages = [
@@ -88,7 +92,7 @@ function fieldNamedByLabel ({ type }) {
     description: `${type} field named by a label`,
     kind: 'field',
     namedBy: 'label',
-    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
       const { nameHolder, control } = ids(asAnotherElement)
       return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
         field({ type, value, attributes: `id="${control}" ${controlAttributes}` })
@@ -103,7 +107,7 @@ function fieldNamedByPlaceholder ({ type }) {
     description: `${type} field named by a placeholder`,
     kind: 'field',
     namedBy: 'placeholder',
-    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) =>
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) =>
       field({ type, value, attributes: `id="${ids(asAnotherElement).control}" placeholder="${name}" ${nameAttributes} ${controlAttributes}` }),
     rename: newName => setProperty(ids().control, 'placeholder', newName),
     fill: value => setProperty(ids().control, 'value', value)
@@ -116,7 +120,7 @@ function fieldNamedByColumnHeader () {
     kind: 'field',
     namedBy: 'column header',
     isInATable: true,
-    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
       const { nameHolder, control } = ids(asAnotherElement)
       return `<table><caption>${asAnotherElement ? 'others' : TABLE}</caption>` +
         `<thead><tr><th>name</th><th id="${nameHolder}" ${nameAttributes}>${name}</th></tr></thead>` +
@@ -133,13 +137,82 @@ function outputNamedByLabel () {
     kind: 'field',
     namedBy: 'label',
     writable: false,
-    render: ({ name, value = FIELD_VALUE, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
       const { nameHolder, control } = ids(asAnotherElement)
       return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
         `<output id="${control}" ${controlAttributes}>${value}</output>`
     },
     rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
     fill: value => setProperty(ids().control, 'value', value)
+  }
+}
+
+function selectNamedByLabel () {
+  return {
+    description: 'list of options named by a label',
+    kind: 'field',
+    namedBy: 'label',
+    readOnlyIsIgnored: true,
+    offersOptions: true,
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false, offersTheNewValue = true, alsoOffering = [], offersNothing = false }) => {
+      const { nameHolder, control } = ids(asAnotherElement)
+      const options = (offersNothing ? [] : offeredOptions({ value, offersTheNewValue, alsoOffering }))
+        .map(option => `<option value="${codeOf(option)}"${option === value ? ' selected' : ''}>${option}</option>`)
+      return `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>` +
+        `<select id="${control}" ${controlAttributes}>${options.join('')}</select>`
+    },
+    rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
+    fill: value => setProperty(ids().control, 'value', codeOf(value))
+  }
+}
+
+function radioGroupNamedByLegend () {
+  return {
+    description: 'group of radio options named by a legend',
+    kind: 'field',
+    namedBy: 'legend',
+    readOnlyIsIgnored: true,
+    offersOptions: true,
+    render: ({ name, value = TEXT_VALUES.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false, offersTheNewValue = true, alsoOffering = [], nothingChosen = false }) => {
+      const { nameHolder, control } = ids(asAnotherElement)
+      const options = offeredOptions({ value, offersTheNewValue, alsoOffering })
+        .map(option => `<label><input type="radio" name="${control}" value="${codeOf(option)}"${option === value && !nothingChosen ? ' checked' : ''}>${option}</label>`)
+      return `<fieldset id="${control}" ${controlAttributes}><legend id="${nameHolder}" ${nameAttributes}>${name}</legend>${options.join('')}</fieldset>`
+    },
+    rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
+    fill: value => `document.querySelector('#${ids().control} input[value="${codeOf(value)}"]').checked = true`
+  }
+}
+
+function offeredOptions ({ value, offersTheNewValue, alsoOffering }) {
+  const { shown, other } = TEXT_VALUES
+  return [...new Set([value, shown, other, ...(offersTheNewValue ? [TEXT_VALUES.new] : []), ...alsoOffering])]
+}
+
+// What the page sends is not what the user sees, so reading it gives away
+// whether the user is told the option they chose.
+function codeOf (option) {
+  return `code-${option}`
+}
+
+function checkboxNamedByLabel () {
+  return {
+    description: 'checkbox named by a label',
+    kind: 'field',
+    namedBy: 'label',
+    readOnlyIsIgnored: true,
+    values: TICKED,
+    valueExamples: [
+      { description: 'is ticked', value: true },
+      { description: 'is not ticked', value: false }
+    ],
+    render: ({ name, value = TICKED.shown, nameAttributes = '', controlAttributes = '', asAnotherElement = false }) => {
+      const { nameHolder, control } = ids(asAnotherElement)
+      return `<input type="checkbox" id="${control}" ${value ? 'checked' : ''} ${controlAttributes}>` +
+        `<label id="${nameHolder}" for="${control}" ${nameAttributes}>${name}</label>`
+    },
+    rename: newName => setProperty(ids().nameHolder, 'innerText', newName),
+    fill: value => `document.getElementById('${ids().control}').checked = ${value}`
   }
 }
 
@@ -180,6 +253,7 @@ const inATableRow = {
 
 function placed (place) {
   return element => ({
+    values: TEXT_VALUES,
     ...element,
     description: element.description + place.description,
     place: { ...place, around: page => place.around(page, element) }
@@ -191,5 +265,5 @@ module.exports = {
     ...[...actions, ...fields, ...messages].map(placed(onThePage)),
     ...[...actions, ...fields.filter(field => field.isInATable)].map(placed(inATableRow))
   ],
-  FIELD_VALUE
+  TEXT_VALUES
 }

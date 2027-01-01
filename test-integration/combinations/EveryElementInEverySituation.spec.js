@@ -25,7 +25,7 @@ describe('every element in every situation', function () {
       await user.open(server.url)
       if (situation.before) await situation.before(user)
 
-      await interactionResult(interaction, expected)(user, { actor: await element.place.whoActs(user) })
+      await interactionResult(interaction, expected)(user, { values: { ...element.values, ...situation.shows }, actor: await element.place.whoActs(user) })
 
       if (reportsOnClosing) await expectReportOnClose(situation.reportMentions, namesTheUserLooksFor(element))
     })
@@ -87,12 +87,13 @@ function matchesSituation (ruleSituation, description) {
   return ruleSituation instanceof RegExp ? ruleSituation.test(description) : ruleSituation === description
 }
 
-function decidedOutcome ({ situation, interaction }) {
-  return typeof situation.expected === 'string' ? situation.expected : situation.expected[interaction.name]
+function decidedOutcome ({ element, situation, interaction }) {
+  const expected = typeof situation.expected === 'function' ? situation.expected(element) : situation.expected
+  return typeof expected === 'string' ? expected : expected[interaction.name]
 }
 
 function expectedOutcome ({ element, situation, interaction }) {
-  const expected = decidedOutcome({ situation, interaction })
+  const expected = decidedOutcome({ element, situation, interaction })
   if (!expected) throw new Error(`Nobody decided what should happen when the user does ${interaction.name} on a ${element.description} and ${situation.description}. Add it to the situation or leave it out in notApplicable.js with a reason.`)
   if (interaction.name === 'set' && cannotBeWrittenByAnyone(element) && findsAndUses(expected)) return FINDS_IT_BUT_CANNOT_WRITE_IN_IT
   return expected

@@ -54,9 +54,84 @@ async function staysAttached (element) {
   return !await isDetached(element)
 }
 
-async function typeInto (input, value) {
+async function putValue ({ input, value, property }) {
+  if (await input.getTagName() === 'select') return chooseOption({ list: input, text: value, property })
+  if (await isARadioGroup(input)) return chooseRadio({ group: input, text: value, property })
+  if (await isACheckbox(input)) return tick(input, value)
   await input.clear()
   await input.sendKeys(value)
+}
+
+// A person opens the list before choosing; a page that replaces the list when
+// it is opened makes them open the new one.
+async function chooseOption ({ list, text, property }) {
+  await list.click()
+  if (await isDetached(list)) return
+  const options = await list.findElements(By.css('option'))
+  const option = await findAsync(options, async option => await option.getText() === text)
+  if (!option) throw notOfferedError({ property, text, offered: await Promise.all(options.map(option => option.getText())) })
+  await option.click()
+}
+
+function notOfferedError ({ property, text, offered }) {
+  return new Error(`"${property}" does not offer "${text}". ${whatTheUserCanChoose(offered)}`)
+}
+
+function whatTheUserCanChoose (offered) {
+  if (offered.length === 0) return 'There is nothing to choose yet'
+  return 'The user can choose: ' + offered.map(choice => '"' + choice + '"').join(', ')
+}
+
+async function findAsync (items, matches) {
+  for (const item of items) {
+    if (await matches(item)) return item
+  }
+}
+
+async function tick (checkbox, ticked) {
+  if (await checkbox.isSelected() !== ticked) await checkbox.click()
+}
+
+async function valueShownIn (field) {
+  if (await field.getTagName() === 'select') return chosenOption(field)
+  if (await isARadioGroup(field)) return chosenRadio(field)
+  if (await isACheckbox(field)) return field.isSelected()
+  return field.getAttribute('value')
+}
+
+async function chosenOption (list) {
+  const chosen = await findAsync(await list.findElements(By.css('option')), option => option.isSelected())
+  return chosen ? chosen.getText() : ''
+}
+
+async function chooseRadio ({ group, text, property }) {
+  const radios = await group.findElements(By.css('input[type=radio]'))
+  const radio = await findAsync(radios, async radio => await textOfRadio(radio) === text)
+  if (!radio) throw notOfferedError({ property, text, offered: await Promise.all(radios.map(textOfRadio)) })
+  await radio.click()
+}
+
+async function chosenRadio (group) {
+  const chosen = await findAsync(await group.findElements(By.css('input[type=radio]')), radio => radio.isSelected())
+  return chosen ? textOfRadio(chosen) : ''
+}
+
+function textOfRadio (radio) {
+  return radio.getDriver().executeScript('return [...arguments[0].labels].map(label => label.innerText).join(" ").trim()', radio)
+}
+
+async function isARadioGroup (element) {
+  return await element.getTagName() === 'fieldset' || await element.getAttribute('role') === 'radiogroup'
+}
+
+// Browsers ignore read-only on lists of options, checkboxes and radios: people can still change them.
+async function isReadOnly (input) {
+  if (await input.getTagName() === 'select' || await isACheckbox(input) || await isARadioGroup(input)) return false
+  return await input.getAttribute('readonly') !== null
+}
+
+async function isACheckbox (element) {
+  return await element.getAttribute('type') === 'checkbox'
 }
 
 async function isVisibleToUser(element) {
@@ -229,11 +304,11 @@ module.exports = async function (testUserOptions) {
     const deadline = Date.now() + STABILITY_TIMEOUT_MS
     let input = await stablePropertyInput(property, 'write', within)
     if (await cannotBeWritten(input)) throw new Error(`User is not able to write in "${property}"`)
-    await typeInto(input, value)
+    await putValue({ input, value, property })
     while (await isDetached(input) && Date.now() < deadline) {
       recreatedElements.note({ name: property, interaction: 'write' })
       input = await stablePropertyInput(property, 'write', within)
-      await typeInto(input, value)
+      await putValue({ input, value, property })
     }
   }
 
@@ -245,7 +320,7 @@ module.exports = async function (testUserOptions) {
     mustBeSaid(property, MISSING.reading)
     await waitFor(noRunningProgress.bind(this))
     const relatedInput = await stablePropertyInput(property, 'read', within)
-    const value = await relatedInput.getAttribute('value')
+    const value = await valueShownIn(relatedInput)
     await checkItIsTheOnlyValueNamed({ property, value, within })
     return value
   }
@@ -255,7 +330,7 @@ module.exports = async function (testUserOptions) {
   async function checkItIsTheOnlyValueNamed ({ property, value, within = thePage }) {
     const fields = await namedElements.allUsable({ kind: 'field', name: property, within: await within() })
     if (fields.length < 2) return
-    const values = await Promise.all(fields.map(field => field.getAttribute('value')))
+    const values = await Promise.all(fields.map(valueShownIn))
     if (values.some(other => other !== value)) {
       const shown = values.map(other => '"' + other + '"').join(', ')
       throw new Error(`Several "${property}" show different values: ${shown}. The user cannot know which one to read`)
@@ -286,7 +361,7 @@ module.exports = async function (testUserOptions) {
   }
 
   async function cannotBeWritten (input) {
-    return await isAResultShownByThePage(input) || await isDisabled(input) || await input.getAttribute('readonly') !== null
+    return await isAResultShownByThePage(input) || await isDisabled(input) || await isReadOnly(input)
   }
 
   async function isDisabled(element){
